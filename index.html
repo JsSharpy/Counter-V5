@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Counter — Sales &amp; Inventory</title>
+<meta name="description" content="Point-of-sale, inventory, and utang tracker for sari-sari stores." />
+
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0a0a0a" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Counter" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.28.5/babel.min.js"></script>
+
+<script>
+  try {
+    var __d = JSON.parse(localStorage.getItem("counter-data") || "{}"), __st = __d.settings || {}, __th = __st.theme || "dark";
+    if (__th === "auto") __th = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", __th);
+    window.__LANG = __st.lang === "tl" ? "tl" : "en";
+  } catch (e) {}
+</script>
+<style>
+  :root { --c-bg:#0a0a0a; --c-card:#151515; --c-card2:#1c1c1c; --c-border:#2b2b2b; --c-gold:#E3A93C; --c-golddim:#3a2f16; --c-text:#f3f1ea; --c-muted:#8c8a84; --c-danger:#d9694f; --c-dangerdim:#3a2018; --c-goldkey:#241d0e; color-scheme: dark; }
+  :root[data-theme="light"] { --c-bg:#faf7f0; --c-card:#ffffff; --c-card2:#f1ece0; --c-border:#e0d8c6; --c-gold:#A86F08; --c-golddim:#f7e9c8; --c-text:#1d1b16; --c-muted:#6b675c; --c-danger:#c0392b; --c-dangerdim:#fbe4df; --c-goldkey:#faf1d9; color-scheme: light; }
+  html, body { background:var(--c-bg); overscroll-behavior-y: none; }
+  body { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif; margin: 0; }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+</style>
+</head>
+<body>
+<div id="root">
+  <div style="min-height:100vh;background:#0a0a0a;color:#8c8a84;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Georgia,serif;padding:24px;text-align:center;">
+    <div style="width:32px;height:32px;border:3px solid #2b2b2b;border-top-color:#E3A93C;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>
+    <div style="font-size:14px;">Loading Counter…</div>
+  </div>
+</div>
+<style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+<script>
+  setTimeout(function () {
+    var root = document.getElementById("root");
+    if (root && root.querySelector(".counter-app-mounted") === null) {
+      root.innerHTML =
+        '<div style="min-height:100vh;background:#0a0a0a;color:#f3f1ea;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Georgia,serif;padding:24px;text-align:center;">' +
+        '<div style="font-size:18px;font-weight:700;margin-bottom:8px;">Couldn\'t load the app</div>' +
+        '<div style="font-size:13px;color:#8c8a84;margin-bottom:20px;max-width:320px;">This usually means a slow/unstable connection, or a script was blocked. Check your signal and reload.</div>' +
+        '<button onclick="window.location.reload()" style="background:#E3A93C;color:#141414;font-weight:700;border:none;border-radius:10px;padding:10px 20px;font-size:14px;">Reload</button>' +
+        "</div>";
+    }
+  }, 8000);
+</script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+// ---------- language (English / Tagalog) ----------
+const I18N = {"Enter PIN": ["Enter PIN", "Ilagay ang PIN"], "Mali ang PIN": ["Wrong PIN", "Mali ang PIN"], "mababa": ["low", "mababa"], "Matagal na hindi na-backup. I-save ang data bago mawala ang telepono.": ["It's been a while since your last backup. Save your data before the phone gets lost.", "Matagal na hindi na-backup. I-save ang data bago mawala ang telepono."], "Backup now": ["Backup now", "I-backup na"], "out of stock": ["out of stock", "ubos na stock"], "low stock ·": ["low stock ·", "mababa ang stock ·"], "left": ["left", "natitira"], "product(s)": ["product(s)", "produkto"], "Delivery": ["Delivery", "Delivery"], "Add": ["Add", "Dagdag"], "Bibilhin (": ["Shopping list (", "Bibilhin ("], "Expiry (": ["Expiry (", "Expiry ("], "Stock": ["Stock", "Stock"], "Currently": ["Currently", "Kasalukuyang"], "in stock.": ["in stock.", "sa stock."], "New stock total": ["New stock total", "Bagong kabuuang stock"], "Add to stock": ["Add to stock", "Idagdag sa stock"], "Update price, cost, and add stock for as many products as you need at once. Leave a field blank to leave it unchanged.": ["Update price, cost, and add stock for as many products as you need at once. Leave a field blank to leave it unchanged.", "I-update ang presyo, cost, at idagdag ang stock ng maraming produkto nang sabay. Iwanang blangko ang hindi babaguhin."], "Ngayon:": ["Now:", "Ngayon:"], "Ilang": ["How many", "Ilang"], "ang dumating? (1": ["arrived? (1", "ang dumating? (1"], "Stock:": ["Stock:", "Stock:"], "Cost kada": ["Cost per", "Cost kada"], "Dagdag na tubo (markup) para sa presyo ng benta": ["Markup for the selling price", "Dagdag na tubo (markup) para sa presyo ng benta"], "Ibenta:": ["Sell at:", "Ibenta:"], "ngayon:": ["now:", "ngayon:"], "Itakda ang laman ng sako / pack": ["Set what's inside a sack / pack", "Itakda ang laman ng sako / pack"], "Isang beses lang ito. Matatandaan na ng app sa susunod.": ["Just once. The app will remember it next time.", "Isang beses lang ito. Matatandaan na ng app sa susunod."], "Hindi mo pa alam? Buksan ang isang pack at bilangin, o laktawan muna at i-type ang + stock sa itaas.": ["Don't know yet? Open one pack and count, or skip for now and type the + stock above.", "Hindi mo pa alam? Buksan ang isang pack at bilangin, o laktawan muna at i-type ang + stock sa itaas."], "No matches.": ["No matches.", "Walang tugma."], "product": ["product", "produkto"], "updated": ["updated", "na-update"], "Presyo:": ["Price:", "Presyo:"], "Cost:": ["Cost:", "Cost:"], "Delete product": ["Delete product", "Burahin ang produkto"], "out": ["out", "ubos"], "Naka-hold": ["On hold", "Naka-hold"], "Hold": ["Hold", "Hold"], "item": ["item", "item"], "Checkout →": ["Checkout →", "Checkout →"], "Total": ["Total", "Total"], "Confirm sale": ["Confirm sale", "Kumpirmahin ang benta"], "Since": ["Since", "Mula"], "lampas sa limit": ["over the limit", "lampas sa limit"], "lampas na sa due date": ["past the due date", "lampas na sa due date"], "Edit info": ["Edit info", "I-edit ang info"], "Nag-utang:": ["Borrowed:", "Nag-utang:"], "Nabayaran na:": ["Paid so far:", "Nabayaran na:"], "· Natitira:": ["· Remaining:", "· Natitira:"], "Bayad": ["Payment", "Bayad"], "Magbayad ng konti": ["Pay a little", "Magbayad ng konti"], "Bayad na lahat": ["Paid in full", "Bayad na lahat"], "Kanselahin": ["Cancel", "Kanselahin"], "Save info": ["Save info", "I-save ang info"], "Revenue at Profit ay batay lamang sa aktwal na nabayaran — hindi kasama ang hindi pa nababayarang utang.": ["Revenue and Profit count only what was actually paid — unpaid utang is not included.", "Revenue at Profit ay batay lamang sa aktwal na nabayaran — hindi kasama ang hindi pa nababayarang utang."], "Cash drawer": ["Cash drawer", "Cash drawer"], "Closing summary": ["Closing summary", "Buod sa pagsasara"], "Best sellers": ["Best sellers", "Pinakamabenta"], "Mabagal ang benta (7 araw)": ["Slow sellers (7 days)", "Mabagal ang benta (7 araw)"], "naka-tengga": ["sitting idle", "naka-tengga"], "Sales": ["Sales", "Benta"], "Low / out of stock": ["Low / out of stock", "Mababa / ubos na stock"], "Bilangin ang pera sa register sa umaga at sa gabi para malaman kung tumpak, may sobra, o may kulang.": ["Count the cash in the register in the morning and at night to see if it's exact, over, or short.", "Bilangin ang pera sa register sa umaga at sa gabi para malaman kung tumpak, may sobra, o may kulang."], "Save": ["Save", "I-save"], "Naka-save:": ["Saved:", "Naka-save:"], "Cash na kinuha ngayon": ["Cash taken out today", "Cash na kinuha ngayon"], "Wala pang nakuhang cash ngayon.": ["No cash taken out today.", "Wala pang nakuhang cash ngayon."], "Total na kinuha": ["Total taken out", "Total na kinuha"], "Dapat nasa register ngayon": ["Should be in the register now", "Dapat nasa register ngayon"], "Idagdag": ["Add", "Idagdag"], "Copy this code and send it to the other phone. On that phone, open this same app, go to Settings → Import, and paste it in.": ["Copy this code and send it to the other phone. On that phone, open this same app, go to Settings → Import, and paste it in.", "Kopyahin ang code na ito at ipadala sa kabilang phone. Sa phone na iyon, buksan ang parehong app, pumunta sa Settings → Import, at i-paste ito."], "Last backup:": ["Last backup:", "Huling backup:"], "Paste the code from the other phone below. This replaces every product and sale on this device with what's in the code.": ["Paste the code from the other phone below. This replaces every product and sale on this device with what's in the code.", "I-paste sa ibaba ang code mula sa kabilang phone. Papalitan nito ang lahat ng produkto at benta sa device na ito."], "This will overwrite everything currently on this phone. Tap import again to confirm.": ["This will overwrite everything currently on this phone. Tap import again to confirm.", "Buburahin nito ang lahat ng laman ng phone na ito. Pindutin ulit ang import para kumpirmahin."], "PIN lock is ON": ["PIN lock is ON", "Naka-ON ang PIN lock"], "Baguhin ang PIN": ["Change the PIN", "Baguhin ang PIN"], "Set a 4-6 digit PIN so only your family can open the app.": ["Set a 4-6 digit PIN so only your family can open the app.", "Magtakda ng 4-6 digit na PIN para pamilya mo lang ang makabukas ng app."], "Save PIN": ["Save PIN", "I-save ang PIN"], "Cancel": ["Cancel", "Kanselahin"], "left ·": ["left ·", "natitira ·"], "at risk": ["at risk", "at risk"], "Kabuuang at risk": ["Total at risk", "Kabuuang at risk"], "Tip: i-promo muna ang mga nasa pula.": ["Tip: promote the red ones first.", "Tip: i-promo muna ang mga nasa pula."], "Tantyang gastos": ["Estimated cost", "Tantyang gastos"], "Bagong total": ["New total", "Bagong total"], "Kulang ang stock para sa dagdag na dami.": ["Not enough stock for the extra amount.", "Kulang ang stock para sa dagdag na dami."], "I-save": ["Save", "I-save"], "Something went wrong": ["Something went wrong", "May nangyaring mali"], "The app hit an error. Reloading usually fixes it.": ["The app hit an error. Reloading usually fixes it.", "Nagka-error ang app. Kadalasan naaayos ito ng pag-reload."], "Reload": ["Reload", "I-reload"], "Settings": ["Settings", "Mga Setting"], "Delivery history": ["Delivery history", "Kasaysayan ng delivery"], "No products yet": ["No products yet", "Wala pang produkto"], "Tap \"Add\" to create your first product.": ["Tap \"Add\" to create your first product.", "Pindutin ang \"Add\" para gumawa ng unang produkto."], "Delivery / restock": ["Delivery / restock", "Delivery / dagdag stock"], "Search products...": ["Search products...", "Maghanap ng produkto..."], "Bagong presyo": ["New price", "Bagong presyo"], "Bagong cost": ["New cost", "Bagong cost"], "sako, pack...": ["sack, pack...", "sako, pack..."], "Pack name": ["Pack name", "Pangalan ng pack"], "No deliveries yet": ["No deliveries yet", "Wala pang delivery"], "Deliveries you apply from Stock will show up here.": ["Deliveries you apply from Stock will show up here.", "Lalabas dito ang mga delivery na i-a-apply mo mula sa Stock."], "Product name": ["Product name", "Pangalan ng produkto"], "e.g., \"Coke 1.5L\"": ["e.g., \"Coke 1.5L\"", "hal. \"Coke 1.5L\""], "Sold by": ["Sold by", "Ibinebenta bawat"], "Cost (\\u20B1, opt)": ["Cost (₱, optional)", "Cost (₱, opsyonal)"], "Category (optional)": ["Category (optional)", "Kategorya (opsyonal)"], "e.g., Inumin": ["e.g., Inumin", "hal. Inumin"], "Expiry date (opt)": ["Expiry date (opt)", "Expiry date (opsyonal)"], "Restock to (opt)": ["Restock to (opt)", "Dagdagan hanggang (opsyonal)"], "auto": ["auto", "auto"], "Dumadating bilang (opt)": ["Comes as (optional)", "Dumadating bilang (opsyonal)"], "sako, pack, kahon...": ["sack, pack, box...", "sako, pack, kahon..."], "e.g., 50": ["e.g., 50", "hal. 50"], "Add products in the Stock tab first.": ["Add products in the Stock tab first.", "Magdagdag muna ng produkto sa Stock tab."], "No matches": ["No matches", "Walang tugma"], "Try a different search term.": ["Try a different search term.", "Subukan ang ibang hinahanap."], "I-hold ang order": ["Hold the order", "I-hold ang order"], "Payment": ["Payment", "Bayad"], "Customer name": ["Customer name", "Pangalan ng customer"], "e.g., Aling Nena": ["e.g., Aling Nena", "hal. Aling Nena"], "Bayad ng customer (opsyonal)": ["Customer's payment (optional)", "Bayad ng customer (opsyonal)"], "Hanapin ang pangalan...": ["Find the name...", "Hanapin ang pangalan..."], "Contact number (optional)": ["Contact number (optional)", "Contact number (opsyonal)"], "09xx xxx xxxx": ["09xx xxx xxxx", "09xx xxx xxxx"], "Due date / paalala (optional)": ["Due date / paalala (optional)", "Due date / paalala (opsyonal)"], "Utang limit, \\u20B1 (optional)": ["Utang limit, ₱ (optional)", "Utang limit, ₱ (opsyonal)"], "e.g., 500": ["e.g., 500", "hal. 500"], "Note (optional)": ["Note (optional)", "Tala (opsyonal)"], "e.g., kapitbahay, tita ni Jun": ["e.g., kapitbahay, tita ni Jun", "hal. kapitbahay, tita ni Jun"], "Products sold": ["Products sold", "Mga naibentang produkto"], "Revenue": ["Revenue", "Kita (revenue)"], "Profit": ["Profit", "Tubo (profit)"], "Stock \\u2014 pieces": ["Stock — pieces", "Stock — piraso"], "Stock \\u2014 by weight": ["Stock — by weight", "Stock — ayon sa timbang"], "Stock \\u2014 by volume": ["Stock — by volume", "Stock — ayon sa dami"], "No sales yet": ["No sales yet", "Wala pang benta"], "Completed sales will show up here.": ["Completed sales will show up here.", "Lalabas dito ang mga natapos na benta."], "Revenue collected": ["Revenue collected", "Nakolektang revenue"], "New utang today": ["New utang today", "Bagong utang ngayon"], "Utang payments collected": ["Utang payments collected", "Nakolektang bayad sa utang"], "Panimulang pera ngayong umaga (opening)": ["Starting cash this morning (opening)", "Panimulang pera ngayong umaga (opening)"], "Opening": ["Opening", "Panimula"], "+ Cash sales ngayon": ["+ Cash sales today", "+ Cash sales ngayon"], "- Kinuhang cash": ["- Cash taken out", "- Kinuhang cash"], "Binilang na cash ngayong gabi (closing)": ["Counted cash tonight (closing)", "Binilang na cash ngayong gabi (closing)"], "Halaga": ["Amount", "Halaga"], "Para saan? (hal. pambili ng yelo)": ["What for? (e.g. buying ice)", "Para saan? (hal. pambili ng yelo)"], "Paste the backup code here...": ["Paste the backup code here...", "I-paste dito ang backup code..."], "New PIN": ["New PIN", "Bagong PIN"], "Confirm PIN": ["Confirm PIN", "Kumpirmahin ang PIN"], "Malapit mag-expire": ["Expiring soon", "Malapit mag-expire"], "Okay lahat": ["All good", "Okay lahat"], "Walang mag-e-expire sa susunod na 30 araw. Maglagay ng expiry date sa product para ma-track.": ["Nothing expires in the next 30 days. Add an expiry date to a product to track it.", "Walang mag-e-expire sa susunod na 30 araw. Maglagay ng expiry date sa product para ma-track."], "Bibilhin": ["Shopping list", "Bibilhin"], "Walang mababa o ubos na stock.": ["No low or out-of-stock items.", "Walang mababa o ubos na stock."], "I-edit ang sale": ["Edit sale", "I-edit ang sale"], "Sell": ["Sell", "Benta"], "Utang": ["Utang", "Utang"], "Reports": ["Reports", "Ulat"], "Gagamitin ✓": ["Will use ✓", "Gagamitin ✓"], "Gamitin": ["Use", "Gamitin"], "Apply changes": ["Apply changes", "I-apply ang mga pagbabago"], "Edit product": ["Edit product", "I-edit ang produkto"], "Add product": ["Add product", "Magdagdag ng produkto"], "Piece": ["Piece", "Piraso"], "Kilogram": ["Kilogram", "Kilo"], "Milliliter": ["Milliliter", "Mililitro"], "Save changes": ["Save changes", "I-save ang pagbabago"], "Lampas sa stock": ["Over the stock", "Lampas sa stock"], "Idagdag sa cart": ["Add to cart", "Idagdag sa cart"], "Alisin sa cart": ["Remove from cart", "Alisin sa cart"], "Isara": ["Close", "Isara"], "Kilo": ["Kilo", "Kilo"], "Piso": ["Peso", "Piso"], "Backspace": ["Backspace", "Burahin"], "Clear": ["Clear", "Linisin"], "Bayad na": ["Paid", "Bayad na"], "Exact": ["Exact", "Eksakto"], "Sukli (change)": ["Change", "Sukli (change)"], "Kulang (short)": ["Short", "Kulang (short)"], "May utang": ["With utang", "May utang"], "Lahat": ["All", "Lahat"], "Walang utang": ["No utang", "Walang utang"], "Walang makita": ["Nothing found", "Walang makita"], "Wala pang hindi pa nababayaran.": ["Nothing unpaid yet.", "Wala pang hindi pa nababayaran."], "Try a different filter or search.": ["Try a different filter or search.", "Subukan ang ibang filter o hanapin."], "Today": ["Today", "Ngayon"], "This week": ["This week", "Ngayong linggo"], "This month": ["This month", "Ngayong buwan"], "All time": ["All time", "Lahat ng panahon"], "Custom": ["Custom", "Custom"], "Hindi na ma-undo dahil may bayad na": ["Can't undo because it already has payments", "Hindi na ma-undo dahil may bayad na"], "Confirm undo": ["Confirm undo", "Kumpirmahin ang undo"], "Undo last sale": ["Undo last sale", "I-undo ang huling benta"], "Walang benta": ["No sales", "Walang benta"], "Copy summary": ["Copy summary", "Kopyahin ang buod"], "Copied!": ["Copied!", "Nakopya!"], "Couldn't copy": ["Couldn't copy", "Hindi makopya"], "Tumpak! ✅": ["Exact! ✅", "Tumpak! ✅"], "May sobra": ["Over", "May sobra"], "May kulang": ["Short", "May kulang"], "Copy code": ["Copy code", "Kopyahin ang code"], "Select & copy": ["Select & copy", "Piliin at kopyahin"], "That doesn't look like a valid backup code. Paste the exact code from the other phone.": ["That doesn't look like a valid backup code. Paste the exact code from the other phone.", "Mukhang hindi ito valid na backup code. I-paste ang eksaktong code mula sa kabilang phone."], "That code isn't a Counter backup.": ["That code isn't a Counter backup.", "Hindi Counter backup ang code na iyan."], "Export": ["Export", "I-export"], "Import": ["Import", "I-import"], "Security": ["Security", "Seguridad"], "Confirm import": ["Confirm import", "Kumpirmahin ang import"], "Gumamit ng 4-6 digit na numero.": ["Use a 4-6 digit number.", "Gumamit ng 4-6 digit na numero."], "Hindi magkatugma ang PIN.": ["The PINs don't match.", "Hindi magkatugma ang PIN."], "Tap again to confirm": ["Tap again to confirm", "Pindutin ulit para kumpirmahin"], "Alisin ang PIN lock": ["Remove the PIN lock", "Alisin ang PIN lock"], "Expired": ["Expired", "Expired"], "Ngayon": ["Today", "Ngayon"], "Copy / Share list": ["Copy / Share list", "Kopyahin / Ibahagi ang list"], "Na-copy! ✓": ["Copied! ✓", "Na-copy! ✓"], "Naibahagi ✓": ["Shared ✓", "Naibahagi ✓"], "Hindi ma-copy": ["Couldn't copy", "Hindi ma-copy"], "Ubos na": ["Out of stock", "Ubos na"], "May bayad na ang utang na ito, kaya hindi na ma-edit.": ["This utang already has payments, so it can't be edited.", "May bayad na ang utang na ito, kaya hindi na ma-edit."], "Maa-adjust ang stock pagka-save.": ["Stock will be adjusted when you save.", "Maa-adjust ang stock pagka-save."], "Sigurado ka ba?": ["Are you sure?", "Sigurado ka ba?"], "Burahin": ["Delete", "Burahin"], "Madalas": ["Favorites", "Madalas"], "Uncategorized": ["Uncategorized", "Walang kategorya"], "Restock: {0}": ["Restock: {0}", "Dagdag stock: {0}"], "Add quantity": ["Add quantity", "Idagdag na dami"], "cost": ["cost", "cost"], "Ilang {0}": ["How many {0}", "Ilang {0}"], "Number of {0}": ["Number of {0}", "Bilang ng {0}"], "Presyo kada {0} (₱)": ["Price per {0} (₱)", "Presyo kada {0} (₱)"], "Supplier price per {0}": ["Supplier price per {0}", "Presyo ng supplier kada {0}"], "Ilang {0} sa isa?": ["How many {0} in one?", "Ilang {0} sa isa?"], "{0} per pack": ["{0} per pack", "{0} sa isang pack"], "Apply to {0} product": ["Apply to {0} product", "I-apply sa {0} produkto"], "Apply to {0} products": ["Apply to {0} products", "I-apply sa {0} produkto"], "Stock quantity": ["Stock quantity", "Dami ng stock"], "Low stock at (opt, default {0})": ["Low stock at (opt, default {0})", "Mababa ang stock sa (opsyonal, default {0})"], "Laman ng 1 {0} ({1})": ["Contents of 1 {0} ({1})", "Laman ng 1 {0} ({1})"], "{0}, ilagay ang dami": ["{0}, enter the amount", "{0}, ilagay ang dami"], "Favorite {0}": ["Favorite {0}", "Paborito: {0}"], "Add {0}": ["Add {0}", "Idagdag ang {0}"], "Lampas sa stock ({0} lang)": ["Over the stock (only {0})", "Lampas sa stock ({0} lang)"], "Checkout ({0} item)": ["Checkout ({0} item)", "Checkout ({0} item)"], "Checkout ({0} items)": ["Checkout ({0} items)", "Checkout ({0} item)"], "Palitan ang dami ng {0}": ["Change the amount of {0}", "Palitan ang dami ng {0}"], "hanggang {0}": ["up to {0}", "hanggang {0}"], "Undo last checkout ({0})": ["Undo last checkout ({0})", "I-undo ang huling checkout ({0})"], "Nabenta: {0}": ["Sold: {0}", "Nabenta: {0}"], "I-edit ang sale ng {0}": ["Edit sale of {0}", "I-edit ang sale ng {0}"], "utang · {0} natitira": ["utang · {0} left", "utang · {0} natitira"], "{0} araw": ["{0} days", "{0} araw"], "Bibilhin ({0}):": ["Shopping list ({0}):", "Bibilhin ({0}):"], "Mark {0} bought": ["Mark {0} as bought", "Markahan na nabili ang {0}"], "Quantity {0}": ["Quantity of {0}", "Dami ng {0}"], "Counter — Closing Summary": ["Counter — Closing Summary", "Counter — Buod sa Pagsasara"], "Sales: {0}": ["Sales: {0}", "Benta: {0}"], "Revenue collected: {0}": ["Revenue collected: {0}", "Nakolektang revenue: {0}"], "Profit: {0}": ["Profit: {0}", "Tubo: {0}"], "New utang today: {0}": ["New utang today: {0}", "Bagong utang ngayon: {0}"], "Utang payments collected: {0}": ["Utang payments collected: {0}", "Nakolektang bayad sa utang: {0}"], "Low / out of stock:": ["Low / out of stock:", "Mababa / ubos na stock:"], "Stock: all okay": ["Stock: all okay", "Stock: okay lahat"], "(OUT)": ["(OUT)", "(UBOS)"], "Price": ["Price", "Presyo"], "per": ["per", "kada"], "Language": ["Language", "Wika"], "Theme": ["Theme", "Itsura"], "Dark": ["Dark", "Madilim"], "Light": ["Light", "Maliwanag"], "Auto": ["Auto", "Auto"], "Language: {0}": ["Language: {0}", "Wika: {0}"], "Theme: {0}": ["Theme: {0}", "Itsura: {0}"], "bayad na": ["paid", "bayad na"], "(walang detalye)": ["(no details)", "(walang detalye)"]};
+let LANG = window.__LANG || "en";
+const setLang = (l) => { LANG = l === "tl" ? "tl" : "en"; };
+const loc = () => (LANG === "tl" ? "fil-PH" : "en-PH");
+const t = (key, vars) => {
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(key);
+  const e = I18N[m[2]];
+  let o = e ? (LANG === "tl" ? e[1] : e[0]) : m[2];
+  if (vars) o = o.replace(/\{(\d+)\}/g, (_, i) => (vars[i] !== undefined ? vars[i] : ""));
+  return m[1] + o + m[3];
+};
+
+
+// ---------- lightweight inline icons (no external icon package needed) ----------
+function Icon({ children, size = 20, color = "currentColor", strokeWidth = 2, style }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style}>
+      {children}
+    </svg>
+  );
+}
+const Plus = (p) => <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>;
+const X = (p) => <Icon {...p}><path d="M18 6 6 18M6 6l12 12" /></Icon>;
+const Search = (p) => <Icon {...p}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></Icon>;
+const Package = (p) => <Icon {...p}><path d="M16.5 9.4 7.5 4.21" /><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="M3.27 6.96 12 12.01l8.73-5.05" /><path d="M12 22.08V12" /></Icon>;
+const Receipt = (p) => <Icon {...p}><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M16 8h-6" /><path d="M14 12h-4" /></Icon>;
+const Users = (p) => <Icon {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></Icon>;
+const BarChart3 = (p) => <Icon {...p}><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></Icon>;
+const Trash2 = (p) => <Icon {...p}><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></Icon>;
+const Check = (p) => <Icon {...p}><path d="M20 6 9 17l-5-5" /></Icon>;
+const ChevronRight = (p) => <Icon {...p}><path d="m9 18 6-6-6-6" /></Icon>;
+const ChevronDown = (p) => <Icon {...p}><path d="m6 9 6 6 6-6" /></Icon>;
+const Minus = (p) => <Icon {...p}><path d="M5 12h14" /></Icon>;
+const Settings = (p) => <Icon {...p}><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></Icon>;
+const Copy = (p) => <Icon {...p}><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></Icon>;
+const ClipboardPaste = (p) => <Icon {...p}><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8" /><path d="M16 4h2a2 2 0 0 1 2 2v4" /><path d="M21 14H11" /><path d="m15 10-4 4 4 4" /></Icon>;
+const AlertTriangle = (p) => <Icon {...p}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></Icon>;
+const Pencil = (p) => <Icon {...p}><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></Icon>;
+const Lock = (p) => <Icon {...p}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Icon>;
+const TrendingUp = (p) => <Icon {...p}><path d="M23 6l-9.5 9.5-5-5L1 18" /><path d="M17 6h6v6" /></Icon>;
+const Undo2 = (p) => <Icon {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" /></Icon>;
+const ClipboardList = (p) => <Icon {...p}><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></Icon>;
+const Delete = (p) => <Icon {...p}><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z" /><line x1="18" x2="12" y1="9" y2="15" /><line x1="12" x2="18" y1="9" y2="15" /></Icon>;
+const Truck = (p) => <Icon {...p}><path d="M14 18V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></Icon>;
+const History = (p) => <Icon {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></Icon>;
+const Wallet = (p) => <Icon {...p}><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" /><path d="M3 5v14a2 2 0 0 0 2 2h16v-5" /><path d="M18 12a2 2 0 0 0 0 4h4v-4Z" /></Icon>;
+
+const Sun = (p) => <Icon {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></Icon>;
+const Moon = (p) => <Icon {...p}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></Icon>;
+
+// ---------- design tokens ----------
+const BG = "var(--c-bg)";
+const CARD = "var(--c-card)";
+const CARD2 = "var(--c-card2)";
+const BORDER = "var(--c-border)";
+const GOLD = "var(--c-gold)";
+const GOLD_DIM = "var(--c-golddim)";
+const TEXT = "var(--c-text)";
+const MUTED = "var(--c-muted)";
+const DANGER = "var(--c-danger)";
+const DANGER_DIM = "var(--c-dangerdim)";
+const SERIF = "Georgia, 'Iowan Old Style', 'Palatino Linotype', serif";
+
+const peso = (n) =>
+  "\u20B1" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const fmtQty = (n, unit) => (unit === "kg" ? Number(n).toFixed(2) + " kg" : unit === "ml" ? Number(Number(n).toFixed(1)) + " ml" : Number(n) + " pc");
+const isMeasured = (u) => u === "kg" || u === "ml";
+const unitTag = (u) => (u === "kg" ? "kg" : u === "ml" ? "ml" : "pc");
+const fmtMeasured = (q, u) => (u === "ml" ? Number(Number(q).toFixed(1)) + " ml" : Number(q).toFixed(3) + " kg");
+
+const fmtDate = (ts) =>
+  new Date(ts).toLocaleString(loc(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const fmtDateShort = (ts) => new Date(ts).toLocaleDateString(loc(), { month: "short", day: "numeric" });
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+const sameDay = (ts, ref = Date.now()) => new Date(ts).toDateString() === new Date(ref).toDateString();
+const todayKey = () => new Date().toDateString();
+
+const startOfDay = (ts) => {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const endOfDay = (ts) => {
+  const d = new Date(ts);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+};
+const startOfWeek = (ts = Date.now()) => {
+  const d = new Date(ts);
+  const day = d.getDay(); // 0 = Sunday
+  d.setDate(d.getDate() - day);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const startOfMonth = (ts = Date.now()) => {
+  const d = new Date(ts);
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+
+const remainingOf = (sale) => Math.max(0, Number(sale.total) - Number(sale.paidAmount || 0));
+const marginRateOf = (sale) => (sale.total > 0 ? (sale.total - (sale.totalCost || 0)) / sale.total : 0);
+
+const DEFAULT_THRESHOLD = { piece: 5, kg: 1, ml: 500 };
+const thresholdOf = (p) => (p.lowStockThreshold !== undefined && p.lowStockThreshold !== null && p.lowStockThreshold !== "" ? Number(p.lowStockThreshold) : DEFAULT_THRESHOLD[p.soldBy]);
+const isOut = (p) => Number(p.stock) <= 0;
+const isLow = (p) => !isOut(p) && Number(p.stock) <= thresholdOf(p);
+
+const daysUntil = (d) => {
+  if (!d) return null;
+  const t = new Date(d + "T00:00:00");
+  const n = new Date();
+  n.setHours(0, 0, 0, 0);
+  return Math.round((t - n) / 86400000);
+};
+const stepOf = (u) => (u === "ml" ? 100 : 1);
+const restockTargetOf = (p) => (p.restockTo !== undefined && p.restockTo !== null && p.restockTo !== "" ? Number(p.restockTo) : thresholdOf(p) * 3);
+const suggestedRestock = (p) => {
+  const need = restockTargetOf(p) - Number(p.stock);
+  return Math.max(stepOf(p.soldBy), p.soldBy === "piece" ? Math.ceil(need) : Math.ceil(need * 10) / 10);
+};
+const shareText = async (text) => {
+  try {
+    if (navigator.share) {
+      await navigator.share({ text });
+      return "shared";
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return "cancel";
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return "copied";
+  } catch (e) {
+    return "fail";
+  }
+};
+const SLOW_LIMIT = { piece: 2, kg: 0.5, ml: 200 };
+
+const CATEGORY_SUGGESTIONS = ["Inumin", "Meryenda", "De lata", "Toiletries", "Iba pa"];
+const UNCATEGORIZED = "Uncategorized";
+
+const BACKUP_VERSION = 2;
+const BACKUP_REMIND_AFTER = 3 * 24 * 60 * 60 * 1000; // 3 days
+
+function inRange(ts, range, customStart, customEnd) {
+  if (range === "today") return sameDay(ts);
+  if (range === "week") return ts >= startOfWeek();
+  if (range === "month") return ts >= startOfMonth();
+  if (range === "all") return true;
+  if (range === "custom") {
+    const s = customStart ? startOfDay(new Date(customStart).getTime()) : -Infinity;
+    const e = customEnd ? endOfDay(new Date(customEnd).getTime()) : Infinity;
+    return ts >= s && ts <= e;
+  }
+  return true;
+}
+
+function groupByCategory(products) {
+  const map = {};
+  products.forEach((p) => {
+    const cat = p.category && p.category.trim() ? p.category.trim() : UNCATEGORIZED;
+    if (!map[cat]) map[cat] = [];
+    map[cat].push(p);
+  });
+  return Object.keys(map)
+    .sort((a, b) => (a === UNCATEGORIZED ? 1 : b === UNCATEGORIZED ? -1 : a.localeCompare(b)))
+    .map((cat) => ({ cat, items: map[cat] }));
+}
+
+function CounterApp() {
+  const [tab, setTab] = useState("sell");
+  const [products, setProducts] = useState([]);
+  const [sales, setSales] = useState([]);
+  const [customers, setCustomers] = useState({});
+  const [deliveries, setDeliveries] = useState([]);
+  const [cashLogs, setCashLogs] = useState([]);
+  const [cashSessions, setCashSessions] = useState({});
+  const [settings, setSettings] = useState({ pinEnabled: false, pin: null, lastBackupAt: null, backupReminderDismissedUntil: null, lang: window.__LANG || "en", theme: "dark" });
+  setLang(settings.lang); // the whole tree below reads the current language during render
+  useEffect(() => {
+    const pref = settings.theme || "dark";
+    const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+    const apply = () => {
+      const eff = pref === "auto" ? (mq && mq.matches ? "light" : "dark") : pref;
+      document.documentElement.setAttribute("data-theme", eff);
+      const m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute("content", eff === "light" ? "#faf7f0" : "#0a0a0a");
+    };
+    apply();
+    if (pref === "auto" && mq && mq.addEventListener) {
+      mq.addEventListener("change", apply);
+      return () => mq.removeEventListener("change", apply);
+    }
+  }, [settings.theme]);
+  useEffect(() => {
+    document.documentElement.lang = settings.lang === "tl" ? "fil" : "en";
+  }, [settings.lang]);
+  const [ready, setReady] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [held, setHeld] = useState([]); // carts set aside while serving another customer
+
+  // ---------- persistence (private to this device, via localStorage) ----------
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("counter-data");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setProducts(parsed.products || []);
+        setSales(parsed.sales || []);
+        setCustomers(parsed.customers || {});
+        setDeliveries(parsed.deliveries || []);
+        setCashLogs(parsed.cashLogs || []);
+        setCashSessions(parsed.cashSessions || {});
+        setHeld(parsed.held || []);
+        setSettings((s) => ({ ...s, ...(parsed.settings || {}) }));
+        if (!(parsed.settings && parsed.settings.pinEnabled && parsed.settings.pin)) setUnlocked(true);
+      } else {
+        setUnlocked(true);
+      }
+    } catch (e) {
+      setUnlocked(true);
+    }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem("counter-data", JSON.stringify({ products, sales, customers, deliveries, cashLogs, cashSessions, settings, held }));
+    } catch (e) {
+      // storage full or unavailable — data stays in memory for this session
+    }
+  }, [products, sales, customers, deliveries, cashLogs, cashSessions, settings, held, ready]);
+
+  // ---------- modals ----------
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [editProduct, setEditProduct] = useState(null);
+  const [restockProduct, setRestockProduct] = useState(null);
+  const [cart, setCart] = useState([]);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [expandedCustomer, setExpandedCustomer] = useState(null);
+  const [editCustomer, setEditCustomer] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [settingsInitialMode, setSettingsInitialMode] = useState("export");
+  const [showClosing, setShowClosing] = useState(false);
+  const [showDelivery, setShowDelivery] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showCashDrawer, setShowCashDrawer] = useState(false);
+  const [kgEdit, setKgEdit] = useState(null);
+  const [showShopping, setShowShopping] = useState(false);
+  const [showExpiry, setShowExpiry] = useState(false);
+  const [editBatchId, setEditBatchId] = useState(null);
+
+  // ---------- derived ----------
+  const totalStockPieces = products.filter((p) => p.soldBy === "piece").reduce((s, p) => s + Number(p.stock || 0), 0);
+  const totalStockKg = products.filter((p) => p.soldBy === "kg").reduce((s, p) => s + Number(p.stock || 0), 0);
+  const totalStockMl = products.filter((p) => p.soldBy === "ml").reduce((s, p) => s + Number(p.stock || 0), 0);
+  const lowStockProducts = products.filter((p) => isLow(p) || isOut(p));
+  const expiringProducts = products.filter((p) => p.expiry && daysUntil(p.expiry) <= 30);
+  const soldCounts = {};
+  const weekAgo = Date.now() - 7 * 86400000;
+  sales.forEach((sl) => {
+    if (sl.timestamp >= weekAgo) soldCounts[sl.productId] = (soldCounts[sl.productId] || 0) + Number(sl.qty);
+  });
+
+  const togglePin = (id) => setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, pinned: !p.pinned } : p)));
+
+  const holdCart = () => {
+    if (cart.length === 0) return;
+    setHeld((h) => [...h, { id: uid(), label: `Customer ${h.length + 1}`, cart }]);
+    setCart([]);
+  };
+  const resumeHeld = (id) => {
+    const target = held.find((h) => h.id === id);
+    if (!target) return;
+    setHeld((h) => {
+      const rest = h.filter((x) => x.id !== id);
+      return cart.length ? [...rest, { id: uid(), label: `Customer ${rest.length + 1}`, cart }] : rest;
+    });
+    setCart(target.cart);
+  };
+
+  // Edit (or delete, when newQtys is empty) every line of a past checkout.
+  const saveSaleEdit = (batchId, newQtys) => {
+    const lines = sales.filter((sl) => (sl.batchId || sl.id) === batchId);
+    const ids = new Set(lines.map((l) => l.id));
+    const stockDelta = {};
+    const updated = {};
+    lines.forEach((sl) => {
+      const nq = Number(newQtys[sl.id]);
+      const oq = Number(sl.qty);
+      const keep = nq > 0 ? nq : 0;
+      stockDelta[sl.productId] = (stockDelta[sl.productId] || 0) + (oq - keep);
+      if (keep <= 0) return;
+      const unitCost = oq > 0 ? Number(sl.totalCost || 0) / oq : 0;
+      const total = Number((keep * sl.unitPrice).toFixed(2));
+      const next = { ...sl, qty: keep, total, totalCost: Number((keep * unitCost).toFixed(2)) };
+      if (!sl.customer) {
+        const first = sl.payments && sl.payments[0] ? sl.payments[0] : { id: uid(), timestamp: sl.timestamp };
+        next.paidAmount = total;
+        next.payments = [{ ...first, amount: total }];
+      }
+      updated[sl.id] = next;
+    });
+    setSales((prev) => prev.flatMap((sl) => (ids.has(sl.id) ? (updated[sl.id] ? [updated[sl.id]] : []) : [sl])));
+    setProducts((ps) => ps.map((p) => (stockDelta[p.id] ? { ...p, stock: Number((Number(p.stock) + stockDelta[p.id]).toFixed(3)) } : p)));
+  };
+
+  const applyPayment = (customerName, amount) => {
+    let left = Number(amount);
+    if (left <= 0) return;
+    setSales((prev) => {
+      const next = prev.map((s) => ({ ...s, payments: s.payments ? [...s.payments] : [] }));
+      const debts = next.filter((s) => s.customer === customerName && remainingOf(s) > 0.001).sort((a, b) => a.timestamp - b.timestamp);
+      for (const sale of debts) {
+        if (left <= 0.001) break;
+        const owed = remainingOf(sale);
+        const alloc = Math.min(owed, left);
+        sale.paidAmount = Number((Number(sale.paidAmount || 0) + alloc).toFixed(2));
+        sale.payments.push({ id: uid(), amount: alloc, timestamp: Date.now() });
+        left = Number((left - alloc).toFixed(2));
+      }
+      return next;
+    });
+  };
+
+  const undoLastSale = () => {
+    if (sales.length === 0) return;
+    const lastBatch = sales[sales.length - 1].batchId;
+    const toUndo = lastBatch ? sales.filter((s) => s.batchId === lastBatch) : [sales[sales.length - 1]];
+    setSales((s) => s.filter((sale) => !toUndo.includes(sale)));
+    setProducts((ps) =>
+      ps.map((p) => {
+        const match = toUndo.find((s) => s.productId === p.id);
+        return match ? { ...p, stock: Number(p.stock) + Number(match.qty) } : p;
+      })
+    );
+  };
+
+  const addToCart = (product, delta) => {
+    setCart((prev) => {
+      const stock = Number(product.stock);
+      const existing = prev.find((c) => c.productId === product.id);
+      if (existing) {
+        const newQty = Math.max(0, Math.min(stock, Number((existing.qty + delta).toFixed(2))));
+        if (newQty <= 0) return prev.filter((c) => c.productId !== product.id);
+        return prev.map((c) => (c.productId === product.id ? { ...c, qty: newQty } : c));
+      }
+      if (delta <= 0) return prev;
+      const step = product.soldBy === "kg" ? 0.1 : 1;
+      return [...prev, { productId: product.id, name: product.name, soldBy: product.soldBy, price: product.price, cost: product.cost || 0, qty: Math.min(stock, step) }];
+    });
+  };
+
+  const setCartQty = (productId, qty, stock) => {
+    setCart((prev) => {
+      const clamped = Math.max(0, Math.min(stock, qty));
+      if (clamped <= 0) return prev.filter((c) => c.productId !== productId);
+      return prev.map((c) => (c.productId === productId ? { ...c, qty: clamped } : c));
+    });
+  };
+
+  // Like setCartQty, but adds a brand-new cart entry if the product isn't in
+  // the cart yet — used for the "type an amount directly" kg inputs.
+  const setCartExactQty = (product, qty) => {
+    setCart((prev) => {
+      const stock = Number(product.stock);
+      const clamped = Math.max(0, Math.min(stock, qty));
+      const existing = prev.find((c) => c.productId === product.id);
+      if (clamped <= 0) return prev.filter((c) => c.productId !== product.id);
+      if (existing) return prev.map((c) => (c.productId === product.id ? { ...c, qty: clamped } : c));
+      return [...prev, { productId: product.id, name: product.name, soldBy: product.soldBy, price: product.price, cost: product.cost || 0, qty: clamped }];
+    });
+  };
+
+  const removeFromCart = (productId) => setCart((prev) => prev.filter((c) => c.productId !== productId));
+
+  const setCashOpening = (amount) => {
+    setCashSessions((s) => ({ ...s, [todayKey()]: { ...s[todayKey()], opening: Number(amount) } }));
+  };
+  const setCashClosing = (amount) => {
+    setCashSessions((s) => ({ ...s, [todayKey()]: { ...s[todayKey()], closing: Number(amount) } }));
+  };
+  const addCashLog = (amount, reason) => {
+    setCashLogs((ls) => [...ls, { id: uid(), amount: Number(amount), reason: reason.trim(), timestamp: Date.now() }]);
+  };
+  const removeCashLog = (id) => setCashLogs((ls) => ls.filter((l) => l.id !== id));
+
+  const applyDelivery = (edits) => {
+    const items = [];
+    const nextProducts = products.map((p) => {
+      const e = edits[p.id];
+      const touched = e && ((e.price ?? "") !== "" || (e.cost ?? "") !== "" || (e.addQty ?? "") !== "" || (e.packSize ?? "") !== "");
+      if (!touched) return p;
+      const next = { ...p };
+      if (e.price !== undefined && e.price !== "") next.price = Number(e.price);
+      if (e.cost !== undefined && e.cost !== "") next.cost = Number(e.cost);
+      if (e.addQty !== undefined && e.addQty !== "") next.stock = Number(p.stock) + Number(e.addQty);
+      if (e.packSize !== undefined && e.packSize !== "" && Number(e.packSize) > 0) {
+        next.packSize = Number(e.packSize);
+        next.packName = (e.packName || p.packName || "pack").trim();
+      }
+      items.push({
+        productId: p.id,
+        name: p.name,
+        soldBy: p.soldBy,
+        oldPrice: p.price,
+        newPrice: next.price,
+        oldCost: p.cost || 0,
+        newCost: next.cost || 0,
+        addedQty: e.addQty !== undefined && e.addQty !== "" ? Number(e.addQty) : 0,
+      });
+      return next;
+    });
+    setProducts(nextProducts);
+    if (items.length > 0) {
+      setDeliveries((ds) => [...ds, { id: uid(), timestamp: Date.now(), items }]);
+    }
+  };
+
+  const cartTotal = cart.reduce((s, c) => s + c.qty * c.price, 0);
+  const cartCount = cart.reduce((s, c) => s + c.qty, 0);
+
+  const checkoutCart = ({ customer, isPaid }) => {
+    const batchId = uid();
+    const now = Date.now();
+    const newSales = cart.map((c) => {
+      const total = Number((c.qty * c.price).toFixed(2));
+      const totalCost = Number((c.qty * c.cost).toFixed(2));
+      return {
+        id: uid(),
+        batchId,
+        productId: c.productId,
+        name: c.name,
+        soldBy: c.soldBy,
+        qty: c.qty,
+        unitPrice: c.price,
+        total,
+        totalCost,
+        customer: isPaid ? null : customer,
+        paidAmount: isPaid ? total : 0,
+        payments: isPaid ? [{ id: uid(), amount: total, timestamp: now }] : [],
+        timestamp: now,
+      };
+    });
+    setSales((s) => [...s, ...newSales]);
+    setProducts((ps) =>
+      ps.map((p) => {
+        const inCart = cart.find((c) => c.productId === p.id);
+        return inCart ? { ...p, stock: Math.max(0, Number(p.stock) - inCart.qty) } : p;
+      })
+    );
+    setCart([]);
+    setShowCheckout(false);
+  };
+
+  const importData = (parsed) => {
+    setProducts(parsed.products || []);
+    setSales(parsed.sales || []);
+    setCustomers(parsed.customers || {});
+    if (parsed.settings) setSettings((s) => ({ ...s, ...parsed.settings, pinEnabled: s.pinEnabled, pin: s.pin }));
+  };
+
+  const showBackupBanner =
+    ready &&
+    unlocked &&
+    (products.length > 0 || sales.length > 0) &&
+    (!settings.lastBackupAt || Date.now() - settings.lastBackupAt > BACKUP_REMIND_AFTER) &&
+    (!settings.backupReminderDismissedUntil || Date.now() > settings.backupReminderDismissedUntil);
+
+  if (!ready) return <div style={{ height: "100vh", background: BG }} />;
+
+  if (!unlocked) {
+    return (
+      <LockScreen
+        pin={settings.pin}
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="counter-app-mounted"
+      style={{
+        fontFamily: SERIF,
+        background: BG,
+        color: TEXT,
+        height: "100vh",
+        maxWidth: 480,
+        margin: "0 auto",
+        display: "flex",
+        flexDirection: "column",
+        position: "relative",
+        overflow: "hidden",
+        lineHeight: 1.5,
+        letterSpacing: 0.1,
+      }}
+    >
+      <Header onSettings={() => { setSettingsInitialMode("export"); setShowSettings(true); }} lowStockCount={lowStockProducts.length} lang={settings.lang || "en"} theme={settings.theme || "dark"} onToggleLang={() => setSettings((st) => ({ ...st, lang: (st.lang || "en") === "en" ? "tl" : "en" }))} onToggleTheme={() => setSettings((st) => ({ ...st, theme: (st.theme || "dark") === "dark" ? "light" : (st.theme || "dark") === "light" ? "auto" : "dark" }))} />
+
+      <div style={{ flex: 1, overflowY: "auto", paddingBottom: 88 }}>
+        {showBackupBanner && (
+          <BackupBanner
+            onBackup={() => { setSettingsInitialMode("export"); setShowSettings(true); }}
+            onDismiss={() => setSettings((s) => ({ ...s, backupReminderDismissedUntil: Date.now() + 24 * 60 * 60 * 1000 }))}
+          />
+        )}
+
+        {tab === "sell" && <SellTab products={products} cart={cart} onAddToCart={addToCart} onEditKg={setKgEdit} onTogglePin={togglePin} soldCounts={soldCounts} held={held} onResume={resumeHeld} />}
+        {tab === "stock" && (
+          <StockTab
+            products={products}
+            onAdd={() => setShowAddProduct(true)}
+            onEdit={(p) => setEditProduct(p)}
+            onRestock={(p) => setRestockProduct(p)}
+            onDelivery={() => setShowDelivery(true)}
+            onHistory={() => setShowHistory(true)}
+            onShopping={() => setShowShopping(true)}
+            onExpiry={() => setShowExpiry(true)}
+            lowCount={lowStockProducts.length}
+            expiryCount={expiringProducts.length}
+          />
+        )}
+        {tab === "utang" && (
+          <UtangTab
+            sales={sales}
+            customers={customers}
+            expandedCustomer={expandedCustomer}
+            setExpandedCustomer={setExpandedCustomer}
+            applyPayment={applyPayment}
+            onEditInfo={(name) => setEditCustomer(name)}
+          />
+        )}
+        {tab === "reports" && (
+          <ReportsTab
+            sales={sales}
+            totalStockPieces={totalStockPieces}
+            totalStockKg={totalStockKg}
+            totalStockMl={totalStockMl}
+            products={products}
+            onEditSale={setEditBatchId}
+            onUndoLast={undoLastSale}
+            onOpenClosing={() => setShowClosing(true)}
+            onOpenCashDrawer={() => setShowCashDrawer(true)}
+          />
+        )}
+      </div>
+
+      {cart.length > 0 && <CartBar count={cartCount} total={cartTotal} onCheckout={() => setShowCheckout(true)} onHold={holdCart} />}
+
+      <BottomNav tab={tab} setTab={setTab} utangAlert={Object.keys(customers).length > 0} />
+
+      {showAddProduct && (
+        <ProductForm
+          onClose={() => setShowAddProduct(false)}
+          onSave={(prod) => {
+            setProducts((p) => [...p, { ...prod, id: uid() }]);
+            setShowAddProduct(false);
+          }}
+        />
+      )}
+
+      {editProduct && (
+        <ProductForm
+          initial={editProduct}
+          onClose={() => setEditProduct(null)}
+          onSave={(prod) => {
+            setProducts((ps) => ps.map((p) => (p.id === prod.id ? prod : p)));
+            setEditProduct(null);
+          }}
+          onDelete={() => {
+            setProducts((ps) => ps.filter((p) => p.id !== editProduct.id));
+            setEditProduct(null);
+          }}
+        />
+      )}
+
+      {restockProduct && (
+        <RestockSheet
+          product={restockProduct}
+          onClose={() => setRestockProduct(null)}
+          onConfirm={(addQty) => {
+            setProducts((ps) => ps.map((p) => (p.id === restockProduct.id ? { ...p, stock: Number(p.stock) + addQty } : p)));
+            setRestockProduct(null);
+          }}
+        />
+      )}
+
+      {showDelivery && (
+        <DeliverySheet
+          products={products}
+          onClose={() => setShowDelivery(false)}
+          onApply={applyDelivery}
+        />
+      )}
+
+      {showHistory && <DeliveryHistorySheet deliveries={deliveries} onClose={() => setShowHistory(false)} />}
+
+      {showCashDrawer && (
+        <CashDrawerSheet
+          sales={sales}
+          cashLogs={cashLogs}
+          cashSessions={cashSessions}
+          onClose={() => setShowCashDrawer(false)}
+          onSetOpening={setCashOpening}
+          onSetClosing={setCashClosing}
+          onAddLog={addCashLog}
+          onRemoveLog={removeCashLog}
+        />
+      )}
+
+      {showCheckout && (
+        <CheckoutSheet
+          cart={cart}
+          products={products}
+          onClose={() => setShowCheckout(false)}
+          onUpdateQty={setCartQty}
+          onRemove={removeFromCart}
+          onEditKg={setKgEdit}
+          onConfirm={checkoutCart}
+        />
+      )}
+
+      {showShopping && <ShoppingListSheet products={products} onClose={() => setShowShopping(false)} />}
+
+      {showExpiry && <ExpirySheet products={products} onClose={() => setShowExpiry(false)} />}
+
+      {editBatchId && (() => {
+        const lines = sales.filter((sl) => (sl.batchId || sl.id) === editBatchId);
+        if (!lines.length) return null;
+        return (
+          <EditSaleSheet
+            lines={lines}
+            products={products}
+            onClose={() => setEditBatchId(null)}
+            onSave={(q) => { saveSaleEdit(editBatchId, q); setEditBatchId(null); }}
+            onDelete={() => { saveSaleEdit(editBatchId, {}); setEditBatchId(null); }}
+          />
+        );
+      })()}
+
+      {kgEdit && (() => {
+        const kp = products.find((p) => p.id === kgEdit);
+        if (!kp) return null;
+        const ci = cart.find((c) => c.productId === kgEdit);
+        return (
+          <KgKeypadSheet
+            product={kp}
+            initialQty={ci ? ci.qty : 0}
+            onClose={() => setKgEdit(null)}
+            onApply={(q) => { setCartExactQty(kp, q); setKgEdit(null); }}
+          />
+        );
+      })()}
+
+      {editCustomer && (
+        <CustomerInfoSheet
+          name={editCustomer}
+          info={customers[editCustomer] || {}}
+          onClose={() => setEditCustomer(null)}
+          onSave={(info) => {
+            setCustomers((c) => ({ ...c, [editCustomer]: info }));
+            setEditCustomer(null);
+          }}
+        />
+      )}
+
+      {showSettings && (
+        <SettingsSheet
+          products={products}
+          sales={sales}
+          customers={customers}
+          settings={settings}
+          initialMode={settingsInitialMode}
+          onClose={() => setShowSettings(false)}
+          onImport={importData}
+          onMarkBackedUp={() => setSettings((s) => ({ ...s, lastBackupAt: Date.now() }))}
+          onSetPin={(pin) => setSettings((s) => ({ ...s, pin, pinEnabled: true }))}
+          onRemovePin={() => setSettings((s) => ({ ...s, pin: null, pinEnabled: false }))}
+        />
+      )}
+
+      {showClosing && (
+        <ClosingSummarySheet sales={sales} products={lowStockProducts} onClose={() => setShowClosing(false)} />
+      )}
+    </div>
+  );
+}
+
+// ---------- lock screen ----------
+function LockScreen({ pin, onUnlock }) {
+  const [buf, setBuf] = useState("");
+  const [error, setError] = useState(false);
+  const target = pin || "";
+
+  useEffect(() => {
+    if (target && buf.length === target.length) {
+      if (buf === target) {
+        onUnlock();
+      } else {
+        setError(true);
+        setTimeout(() => {
+          setBuf("");
+          setError(false);
+        }, 450);
+      }
+    }
+  }, [buf]);
+
+  const press = (d) => {
+    if (buf.length < Math.max(target.length, 6)) setBuf((b) => b + d);
+  };
+  const backspace = () => setBuf((b) => b.slice(0, -1));
+
+  return (
+    <div
+      className="counter-app-mounted"
+      style={{
+        fontFamily: SERIF,
+        background: BG,
+        color: TEXT,
+        height: "100vh",
+        maxWidth: 480,
+        margin: "0 auto",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 24,
+        lineHeight: 1.5,
+      }}
+    >
+      <div style={{ width: 48, height: 48, borderRadius: 12, background: GOLD, color: "#141414", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Lock size={22} />
+      </div>
+      <div style={{ fontSize: 20 }}>{t("Enter PIN")}</div>
+      <div style={{ display: "flex", gap: 14 }}>
+        {Array.from({ length: target.length }).map((_, i) => (
+          <div
+            key={i}
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: "50%",
+              background: i < buf.length ? (error ? DANGER : GOLD) : "transparent",
+              border: `1px solid ${error ? DANGER : BORDER}`,
+            }}
+          />
+        ))}
+      </div>
+      {error && <div style={{ color: DANGER, fontSize: 13 }}>{t("Mali ang PIN")}</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 64px)", gap: 16, marginTop: 8 }}>
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+          <button key={d} onClick={() => press(d)} style={keypadBtnStyle}>
+            {d}
+          </button>
+        ))}
+        <div />
+        <button onClick={() => press("0")} style={keypadBtnStyle}>
+          0
+        </button>
+        <button onClick={backspace} style={{ ...keypadBtnStyle, background: "transparent", border: "none" }}>
+          <Delete size={20} color={MUTED} />
+        </button>
+      </div>
+    </div>
+  );
+}
+const keypadBtnStyle = {
+  width: 64,
+  height: 64,
+  borderRadius: "50%",
+  background: CARD,
+  border: `1px solid ${BORDER}`,
+  color: TEXT,
+  fontSize: 22,
+  fontFamily: SERIF,
+  cursor: "pointer",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+};
+
+// ---------- header ----------
+function Header({ onSettings, lowStockCount, lang, theme, onToggleLang, onToggleTheme }) {
+  const themeLabel = theme === "light" ? t("Light") : theme === "auto" ? t("Auto") : t("Dark");
+  const btn = { background: "transparent", border: "none", color: MUTED, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", minWidth: 42, minHeight: 44, fontFamily: SERIF };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 14px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0 }}>
+      <div style={{ width: 34, height: 34, borderRadius: 8, background: GOLD, color: "#141414", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18, flexShrink: 0 }}>
+        &#8369;
+      </div>
+      <div style={{ flex: 1, minWidth: 0, fontSize: 22, marginLeft: 4 }}>Counter</div>
+      {lowStockCount > 0 && (
+        <div style={{ background: DANGER_DIM, color: DANGER, fontSize: 13, padding: "4px 10px", borderRadius: 20, border: `1px solid ${DANGER}`, whiteSpace: "nowrap" }}>
+          {lowStockCount} {t("mababa ")}</div>
+      )}
+      <button onClick={onToggleLang} aria-label={t("Language: {0}", [lang === "tl" ? "Tagalog" : "English"])} style={{ ...btn, fontSize: 13, fontWeight: 700, color: GOLD }}>
+        {lang === "tl" ? "TL" : "EN"}
+      </button>
+      <button onClick={onToggleTheme} aria-label={t("Theme: {0}", [themeLabel])} style={btn}>
+        {theme === "light" ? <Sun size={20} strokeWidth={1.8} /> : theme === "auto" ? <span style={{ fontSize: 13, fontWeight: 700 }}>A</span> : <Moon size={20} strokeWidth={1.8} />}
+      </button>
+      <button onClick={onSettings} aria-label={t("Settings")} style={btn}>
+        <Settings size={20} strokeWidth={1.8} />
+      </button>
+    </div>
+  );
+}
+
+function BackupBanner({ onBackup, onDismiss }) {
+  return (
+    <div
+      style={{
+        margin: "14px 20px 0",
+        background: GOLD_DIM,
+        border: `1px solid ${GOLD}`,
+        borderRadius: 12,
+        padding: "12px 14px",
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      <AlertTriangle size={18} color={GOLD} style={{ flexShrink: 0 }} />
+      <div style={{ flex: 1, fontSize: 13, color: TEXT, lineHeight: 1.4 }}>{t("Matagal na hindi na-backup. I-save ang data bago mawala ang telepono.")}</div>
+      <button onClick={onBackup} style={{ background: GOLD, color: "#141414", border: "none", borderRadius: 8, padding: "6px 10px", fontSize: 13, fontFamily: SERIF, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+        {t("Backup now ")}</button>
+      <button onClick={onDismiss} style={{ background: "transparent", border: "none", color: MUTED, cursor: "pointer", padding: 2 }}>
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+// ---------- bottom nav ----------
+function BottomNav({ tab, setTab }) {
+  const items = [
+    { id: "sell", label: t("Sell"), icon: Receipt },
+    { id: "stock", label: t("Stock"), icon: Package },
+    { id: "utang", label: t("Utang"), icon: Users },
+    { id: "reports", label: t("Reports"), icon: BarChart3 },
+  ];
+  return (
+    <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, display: "flex", borderTop: `1px solid ${BORDER}`, background: BG }}>
+      {items.map(({ id, label, icon: Icon }) => {
+        const active = tab === id;
+        return (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            style={{ flex: 1, background: "transparent", border: "none", padding: "10px 0 14px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, color: active ? GOLD : MUTED, cursor: "pointer", fontFamily: SERIF }}
+          >
+            <Icon size={20} strokeWidth={1.8} />
+            <span style={{ fontSize: 13 }}>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- empty state ----------
+function EmptyState({ icon: Icon, title, subtitle }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "90px 40px", color: MUTED }}>
+      <div style={{ width: 64, height: 64, borderRadius: "50%", background: CARD, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18 }}>
+        <Icon size={26} strokeWidth={1.5} color={MUTED} />
+      </div>
+      <div style={{ fontSize: 18, color: TEXT, marginBottom: 6 }}>{title}</div>
+      <div style={{ fontSize: 14 }}>{subtitle}</div>
+    </div>
+  );
+}
+
+// ---------- input helper ----------
+function Field({ label, children }) {
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <div style={{ fontSize: 14, color: MUTED, marginBottom: 8 }}>{label}</div>
+      {children}
+    </div>
+  );
+}
+const inputStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  background: CARD,
+  border: `1px solid ${BORDER}`,
+  borderRadius: 10,
+  padding: "14px 16px",
+  color: TEXT,
+  fontSize: 16,
+  fontFamily: SERIF,
+  outline: "none",
+};
+
+function CategoryHeader({ cat }) {
+  return <div style={{ fontSize: 13, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, padding: "14px 4px 6px" }}>{cat === UNCATEGORIZED ? t("Uncategorized") : cat}</div>;
+}
+
+function StockBadge({ p }) {
+  if (isOut(p)) return <span style={{ color: DANGER, fontSize: 13 }}>{t("out of stock")}</span>;
+  if (isLow(p)) return <span style={{ color: GOLD, fontSize: 13 }}>{t("low stock · ")}{fmtQty(p.stock, p.soldBy)} {t("left")}</span>;
+  return <span style={{ color: MUTED, fontSize: 13 }}>{fmtQty(p.stock, p.soldBy)} {t("left")}</span>;
+}
+
+// ---------- STOCK TAB ----------
+function StockTab({ products, onAdd, onEdit, onRestock, onDelivery, onHistory, onShopping, onExpiry, lowCount, expiryCount }) {
+  const grouped = groupByCategory(products);
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 6px" }}>
+        <div style={{ color: MUTED, fontSize: 15 }}>{products.length} {t("product(s)")}</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            onClick={onHistory}
+            aria-label={t("Delivery history")}
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", background: CARD, border: `1px solid ${BORDER}`, color: TEXT, borderRadius: 10, width: 40, padding: "10px 0", cursor: "pointer" }}
+          >
+            <History size={16} />
+          </button>
+          {products.length > 0 && (
+            <button
+              onClick={onDelivery}
+              style={{ display: "flex", alignItems: "center", gap: 6, background: CARD, border: `1px solid ${BORDER}`, color: TEXT, borderRadius: 10, padding: "10px 14px", fontSize: 15, fontFamily: SERIF, cursor: "pointer" }}
+            >
+              <Truck size={16} /> {t("Delivery ")}</button>
+          )}
+          <button
+            onClick={onAdd}
+            style={{ display: "flex", alignItems: "center", gap: 6, background: GOLD, color: "#141414", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 15, fontFamily: SERIF, fontWeight: 600, cursor: "pointer" }}
+          >
+            <Plus size={16} strokeWidth={2.5} /> {t("Add ")}</button>
+        </div>
+      </div>
+
+      {products.length > 0 && (
+        <div style={{ display: "flex", gap: 10, padding: "6px 20px 10px" }}>
+          <button onClick={onShopping} style={{ flex: 1, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: CARD, border: `1px solid ${lowCount ? GOLD : BORDER}`, color: lowCount ? GOLD : TEXT, borderRadius: 10, fontSize: 14, fontFamily: SERIF, cursor: "pointer" }}>
+            <ClipboardList size={16} /> {t("Bibilhin (")}{lowCount})
+          </button>
+          <button onClick={onExpiry} style={{ flex: 1, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: CARD, border: `1px solid ${expiryCount ? GOLD : BORDER}`, color: expiryCount ? GOLD : TEXT, borderRadius: 10, fontSize: 14, fontFamily: SERIF, cursor: "pointer" }}>
+            <AlertTriangle size={16} /> {t("Expiry (")}{expiryCount})
+          </button>
+        </div>
+      )}
+
+      {products.length === 0 ? (
+        <EmptyState icon={Package} title={t("No products yet")} subtitle={t("Tap \"Add\" to create your first product.")} />
+      ) : (
+        <div style={{ padding: "0 20px 10px" }}>
+          {grouped.map(({ cat, items }) => (
+            <div key={cat}>
+              {grouped.length > 1 && <CategoryHeader cat={cat} />}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
+                {items.map((p) => (
+                  <div key={p.id} style={{ background: CARD, border: `1px solid ${isOut(p) ? DANGER : isLow(p) ? GOLD : BORDER}`, borderRadius: 12, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <button onClick={() => onEdit(p)} style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer", color: TEXT, fontFamily: SERIF, flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 16 }}>{p.name}</div>
+                      <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>
+                        {peso(p.price)} {"/ " + unitTag(p.soldBy)} &middot; <StockBadge p={p} /><ExpiryBadge p={p} />
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => onRestock(p)}
+                      style={{ background: CARD2, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "8px 10px", color: GOLD, cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontSize: 13, fontFamily: SERIF, flexShrink: 0, marginLeft: 8 }}
+                    >
+                      <Plus size={13} /> {t("Stock ")}</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- RESTOCK SHEET ----------
+function RestockSheet({ product, onClose, onConfirm }) {
+  const step = product.soldBy === "kg" ? 0.5 : product.soldBy === "ml" ? 100 : 1;
+  const [qty, setQty] = useState(step);
+  return (
+    <Sheet onClose={onClose} title={t("Restock: {0}", [product.name])}>
+      <div style={{ color: MUTED, fontSize: 14, marginBottom: 18 }}>{t("Currently ")}{fmtQty(product.stock, product.soldBy)} {t("in stock.")}</div>
+      <Field label={t("Add quantity") + (isMeasured(product.soldBy) ? " (" + product.soldBy + ")" : "")}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <RoundBtn onClick={() => setQty((q) => Math.max(step, Number((q - step).toFixed(2))))}>
+            <Minus size={16} />
+          </RoundBtn>
+          <input style={{ ...inputStyle, textAlign: "center", flex: 1 }} type="number" inputMode="decimal" value={qty} onChange={(e) => setQty(Number(e.target.value))} />
+          <RoundBtn onClick={() => setQty((q) => Number((q + step).toFixed(2)))}>
+            <Plus size={16} />
+          </RoundBtn>
+        </div>
+      </Field>
+      <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: `1px solid ${BORDER}`, marginBottom: 18 }}>
+        <span style={{ color: MUTED, fontSize: 14 }}>{t("New stock total")}</span>
+        <span style={{ color: GOLD, fontSize: 18 }}>{fmtQty(Number(product.stock) + Number(qty || 0), product.soldBy)}</span>
+      </div>
+      <button
+        disabled={!qty || qty <= 0}
+        onClick={() => onConfirm(Number(qty))}
+        style={{ width: "100%", background: qty > 0 ? GOLD : CARD2, color: qty > 0 ? "#141414" : MUTED, border: "none", borderRadius: 10, padding: "16px", fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: qty > 0 ? "pointer" : "default" }}
+      >
+        {t("Add to stock ")}</button>
+    </Sheet>
+  );
+}
+
+// ---------- DELIVERY SHEET (bulk price + stock update) ----------
+function DeliverySheet({ products, onClose, onApply }) {
+  const [q, setQ] = useState("");
+  const [edits, setEdits] = useState({}); // { [productId]: { price, cost, addQty, packs, packCost, packSize, packName, mk } }
+  const [setupOpen, setSetupOpen] = useState({});
+
+  const filtered = products.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+
+  const setField = (id, field, value) => {
+    setEdits((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+  };
+
+  const isTouched = (e) => e && ((e.price ?? "") !== "" || (e.cost ?? "") !== "" || (e.addQty ?? "") !== "" || (e.packSize ?? "") !== "");
+
+  // Pack helpers: type how many sacks/packs came and the app works out the kilos/pieces and the cost per unit.
+  const patchEdit = (p, patch) => {
+    setEdits((prev) => {
+      const e = { ...(prev[p.id] || {}), ...patch };
+      const size = Number(e.packSize ?? p.packSize) || 0;
+      if (size > 0) {
+        if (("packs" in patch || "packSize" in patch) && e.packs !== undefined) {
+          const n = Number(e.packs);
+          e.addQty = e.packs !== "" && n > 0 ? String(Number((n * size).toFixed(3))) : "";
+        }
+        if (("packCost" in patch || "packSize" in patch) && e.packCost !== undefined) {
+          const c = Number(e.packCost);
+          e.cost = e.packCost !== "" && c > 0 ? String(Number((c / size).toFixed(4))) : "";
+        }
+      }
+      return { ...prev, [p.id]: e };
+    });
+  };
+  const money = (n, u) => "\u20B1" + (u === "ml" ? Number(n).toFixed(4).replace(/0+$/, "").replace(/\.$/, ".00") : Number(n).toFixed(2));
+  const changedCount = Object.values(edits).filter(isTouched).length;
+
+  return (
+    <Sheet onClose={onClose} title={t("Delivery / restock")}>
+      <div style={{ color: MUTED, fontSize: 13, marginBottom: 16, lineHeight: 1.5 }}>
+        {t("Update price, cost, and add stock for as many products as you need at once. Leave a field blank to leave it unchanged. ")}</div>
+
+      <div style={{ position: "relative", marginBottom: 14 }}>
+        <Search size={16} color={MUTED} style={{ position: "absolute", left: 14, top: 15 }} />
+        <input style={{ ...inputStyle, paddingLeft: 38 }} placeholder={t("Search products...")} value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
+        {filtered.map((p) => {
+          const e = edits[p.id] || {};
+          const touched = isTouched(e);
+          const saved = Number(p.packSize) > 0;
+          const size = Number(e.packSize ?? p.packSize) || 0;
+          const pname = (e.packName ?? p.packName) || "pack";
+          const unit = unitTag(p.soldBy);
+          const mk = e.mk ?? 15;
+          const costU = Number(e.cost) || 0;
+          const sug = costU > 0 ? (p.soldBy === "ml" ? Math.ceil(costU * (1 + mk / 100) * 100) / 100 : Math.ceil(costU * (1 + mk / 100) * 2) / 2) : 0;
+          const showSetup = !saved && (setupOpen[p.id] || e.packSize !== undefined);
+          return (
+            <div key={p.id} style={{ background: CARD, border: `1px solid ${touched ? GOLD : BORDER}`, borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 15 }}>{p.name}</div>
+              <div style={{ fontSize: 13, color: MUTED, marginTop: 2, marginBottom: 10 }}>
+                {t("Ngayon: ")}{peso(p.price)} {"/ " + unitTag(p.soldBy)}
+                {p.cost ? ` \u00b7 ${t("cost")} ${peso(p.cost)}` : ""} &middot; {fmtQty(p.stock, p.soldBy)}
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  style={{ ...inputStyle, padding: "10px 10px", fontSize: 13 }}
+                  type="number"
+                  inputMode="decimal"
+                  placeholder={t("Bagong presyo")}
+                  value={e.price ?? ""}
+                  onChange={(ev) => setField(p.id, "price", ev.target.value)}
+                />
+                <input
+                  style={{ ...inputStyle, padding: "10px 10px", fontSize: 13 }}
+                  type="number"
+                  inputMode="decimal"
+                  placeholder={t("Bagong cost")}
+                  value={e.cost ?? ""}
+                  onChange={(ev) => setField(p.id, "cost", ev.target.value)}
+                />
+                <input
+                  style={{ ...inputStyle, padding: "10px 10px", fontSize: 13 }}
+                  type="number"
+                  inputMode="decimal"
+                  placeholder={`+ stock`}
+                  value={e.addQty ?? ""}
+                  onChange={(ev) => setField(p.id, "addQty", ev.target.value)}
+                />
+              </div>
+
+              {size > 0 && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${BORDER}` }}>
+                  <div style={{ color: MUTED, fontSize: 12, marginBottom: 6 }}>{t("Ilang ")}{pname} {t("ang dumating? (1 ")}{pname} = {size} {unit})</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      style={{ ...inputStyle, padding: "10px 10px", fontSize: 14 }}
+                      type="number"
+                      inputMode="decimal"
+                      placeholder={t("Ilang {0}", [pname])}
+                      value={e.packs ?? ""}
+                      onChange={(ev) => patchEdit(p, { packs: ev.target.value })}
+                      aria-label={t("Number of {0}", [pname])}
+                    />
+                    <input
+                      style={{ ...inputStyle, padding: "10px 10px", fontSize: 14 }}
+                      type="number"
+                      inputMode="decimal"
+                      placeholder={t("Presyo kada {0} (\u20B1)", [pname])}
+                      value={e.packCost ?? ""}
+                      onChange={(ev) => patchEdit(p, { packCost: ev.target.value })}
+                      aria-label={t("Supplier price per {0}", [pname])}
+                    />
+                  </div>
+                  {Number(e.packs) > 0 && (
+                    <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: GOLD_DIM, color: GOLD, fontSize: 14, lineHeight: 1.5 }}>
+                      {Number(e.packs)} {pname} &times; {size} {unit} = <b>{Number((Number(e.packs) * size).toFixed(3))} {unit}</b>
+                      <div style={{ color: TEXT, fontSize: 12 }}>{t("Stock: ")}{fmtQty(p.stock, p.soldBy)} &rarr; {fmtQty(Number(p.stock) + Number(e.packs) * size, p.soldBy)}</div>
+                    </div>
+                  )}
+                  {costU > 0 && (
+                    <div style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 14 }}>{t("Cost kada ")}{unit}: <span style={{ color: GOLD }}>{money(costU, p.soldBy)}</span></div>
+                      <div style={{ color: MUTED, fontSize: 12, margin: "8px 0 6px" }}>{t("Dagdag na tubo (markup) para sa presyo ng benta")}</div>
+                      <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                        {[10, 15, 20].map((m) => (
+                          <button key={m} onClick={() => patchEdit(p, { mk: m })} aria-pressed={mk === m} style={{ flex: 1, minHeight: 44, background: mk === m ? GOLD_DIM : CARD2, border: `1px solid ${mk === m ? GOLD : BORDER}`, color: mk === m ? GOLD : TEXT, borderRadius: 10, fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+                            +{m}%
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <div style={{ fontSize: 14 }}>
+                          {t("Ibenta: ")}<span style={{ color: GOLD, fontSize: 18 }}>{money(sug, p.soldBy)}</span> / {unit}
+                          <div style={{ fontSize: 12, color: MUTED }}>{t("ngayon: ")}{peso(p.price)}</div>
+                        </div>
+                        <button onClick={() => patchEdit(p, { price: String(sug) })} style={{ minHeight: 44, background: "transparent", border: `1px solid ${GOLD}`, color: GOLD, borderRadius: 10, padding: "0 14px", fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+                          {String(e.price ?? "") === String(sug) ? t("Gagamitin ✓") : t("Gamitin")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!saved && !showSetup && (
+                <button onClick={() => setSetupOpen((o) => ({ ...o, [p.id]: true }))} style={{ marginTop: 10, minHeight: 44, background: "transparent", border: `1px dashed ${BORDER}`, color: MUTED, borderRadius: 10, padding: "0 12px", fontFamily: SERIF, fontSize: 13, cursor: "pointer", width: "100%" }}>
+                  {t("Itakda ang laman ng sako / pack ")}</button>
+              )}
+
+              {showSetup && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${BORDER}` }}>
+                  <div style={{ color: MUTED, fontSize: 12, marginBottom: 6 }}>{t("Isang beses lang ito. Matatandaan na ng app sa susunod.")}</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      style={{ ...inputStyle, padding: "10px 10px", fontSize: 14 }}
+                      list="pack-names-delivery"
+                      placeholder={t("sako, pack...")}
+                      value={e.packName ?? ""}
+                      onChange={(ev) => patchEdit(p, { packName: ev.target.value })}
+                      aria-label={t("Pack name")}
+                    />
+                    <input
+                      style={{ ...inputStyle, padding: "10px 10px", fontSize: 14 }}
+                      type="number"
+                      inputMode="decimal"
+                      placeholder={t("Ilang {0} sa isa?", [unit])}
+                      value={e.packSize ?? ""}
+                      onChange={(ev) => patchEdit(p, { packSize: ev.target.value })}
+                      aria-label={t("{0} per pack", [unit])}
+                    />
+                  </div>
+                  <datalist id="pack-names-delivery">
+                    {["sako", "pack", "kahon", "case", "tray", "bundle"].map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                  <div style={{ color: MUTED, fontSize: 12, marginTop: 6 }}>{t("Hindi mo pa alam? Buksan ang isang pack at bilangin, o laktawan muna at i-type ang + stock sa itaas.")}</div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {filtered.length === 0 && <div style={{ color: MUTED, fontSize: 14, textAlign: "center", padding: "30px 0" }}>{t("No matches.")}</div>}
+      </div>
+
+      <button
+        disabled={changedCount === 0}
+        onClick={() => {
+          onApply(edits);
+          onClose();
+        }}
+        style={{
+          width: "100%",
+          background: changedCount > 0 ? GOLD : CARD2,
+          color: changedCount > 0 ? "#141414" : MUTED,
+          border: "none",
+          borderRadius: 10,
+          padding: "16px",
+          fontSize: 16,
+          fontFamily: SERIF,
+          fontWeight: 600,
+          cursor: changedCount > 0 ? "pointer" : "default",
+        }}
+      >
+        {changedCount > 0 ? (changedCount > 1 ? t("Apply to {0} products", [changedCount]) : t("Apply to {0} product", [changedCount])) : t("Apply changes")}
+      </button>
+    </Sheet>
+  );
+}
+
+// ---------- DELIVERY HISTORY ----------
+function DeliveryHistorySheet({ deliveries, onClose }) {
+  const [expanded, setExpanded] = useState(null);
+  const sorted = deliveries.slice().reverse();
+
+  return (
+    <Sheet onClose={onClose} title={t("Delivery history")}>
+      {sorted.length === 0 ? (
+        <EmptyState icon={Truck} title={t("No deliveries yet")} subtitle={t("Deliveries you apply from Stock will show up here.")} />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {sorted.map((d) => {
+            const isOpen = expanded === d.id;
+            return (
+              <div key={d.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, overflow: "hidden" }}>
+                <button
+                  onClick={() => setExpanded(isOpen ? null : d.id)}
+                  style={{ width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", color: TEXT, fontFamily: SERIF }}
+                >
+                  <div>
+                    <div style={{ fontSize: 15 }}>{fmtDate(d.timestamp)}</div>
+                    <div style={{ fontSize: 13, color: MUTED, marginTop: 3 }}>
+                      {d.items.length} {t("product")}{d.items.length > 1 ? "s" : ""} {t("updated ")}</div>
+                  </div>
+                  {isOpen ? <ChevronDown size={16} color={MUTED} /> : <ChevronRight size={16} color={MUTED} />}
+                </button>
+
+                {isOpen && (
+                  <div style={{ borderTop: `1px solid ${BORDER}`, padding: "10px 16px 14px" }}>
+                    {d.items.map((it, i) => (
+                      <div key={it.productId + i} style={{ padding: "10px 0", borderBottom: i < d.items.length - 1 ? `1px solid ${BORDER}` : "none" }}>
+                        <div style={{ fontSize: 14 }}>{it.name}</div>
+                        <div style={{ fontSize: 13, color: MUTED, marginTop: 3, display: "flex", flexWrap: "wrap", gap: 10 }}>
+                          {it.oldPrice !== it.newPrice && (
+                            <span>
+                              {t("Presyo: ")}{peso(it.oldPrice)} &rarr; <span style={{ color: GOLD }}>{peso(it.newPrice)}</span>
+                            </span>
+                          )}
+                          {it.oldCost !== it.newCost && (
+                            <span>
+                              {t("Cost: ")}{peso(it.oldCost)} &rarr; <span style={{ color: GOLD }}>{peso(it.newCost)}</span>
+                            </span>
+                          )}
+                          {it.addedQty > 0 && <span style={{ color: GOLD }}>+{fmtQty(it.addedQty, it.soldBy)}</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+// ---------- PRODUCT FORM (add / edit) ----------
+function ProductForm({ initial, onClose, onSave, onDelete }) {
+  const [name, setName] = useState(initial?.name || "");
+  const [soldBy, setSoldBy] = useState(initial?.soldBy || "piece");
+  const [price, setPrice] = useState(initial?.price ?? "");
+  const [cost, setCost] = useState(initial?.cost ?? "");
+  const [stock, setStock] = useState(initial?.stock ?? "");
+  const [category, setCategory] = useState(initial?.category || "");
+  const [threshold, setThreshold] = useState(initial?.lowStockThreshold ?? "");
+  const [expiry, setExpiry] = useState(initial?.expiry || "");
+  const [packName, setPackName] = useState(initial?.packName || "");
+  const [packSize, setPackSize] = useState(initial?.packSize ?? "");
+  const [restockTo, setRestockTo] = useState(initial?.restockTo ?? "");
+
+  const valid = name.trim().length > 0 && Number(price) > 0;
+  const catListId = "cat-suggestions";
+
+  return (
+    <Sheet onClose={onClose} title={initial ? t("Edit product") : t("Add product")}>
+      <Field label={t("Product name")}>
+        <input style={inputStyle} placeholder={t("e.g., \"Coke 1.5L\"")} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+
+      <Field label={t("Sold by")}>
+        <div style={{ display: "flex", gap: 12 }}>
+          {[
+            { id: "piece", label: t("Piece"), sub: "count" },
+            { id: "kg", label: t("Kilogram"), sub: "weigh" },
+            { id: "ml", label: t("Milliliter"), sub: "liquids" },
+          ].map((opt) => {
+            const active = soldBy === opt.id;
+            return (
+              <button key={opt.id} onClick={() => setSoldBy(opt.id)} style={{ flex: 1, textAlign: "left", background: active ? GOLD_DIM : CARD, border: `1px solid ${active ? GOLD : BORDER}`, borderRadius: 10, padding: "14px 16px", cursor: "pointer", fontFamily: SERIF }}>
+                <div style={{ color: active ? GOLD : TEXT, fontSize: 16 }}>{opt.label}</div>
+                <div style={{ color: MUTED, fontSize: 13, marginTop: 2 }}>{opt.sub}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+
+      <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Price") + " (\u20B1" + (soldBy === "piece" ? "" : " " + t("per") + " " + soldBy) + ")"}>
+            <input style={inputStyle} type="number" inputMode="decimal" placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} />
+          </Field>
+        </div>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Cost (\\u20B1, opt)")}>
+            <input style={inputStyle} type="number" inputMode="decimal" placeholder="0.00" value={cost} onChange={(e) => setCost(e.target.value)} />
+          </Field>
+        </div>
+      </div>
+
+      <Field label={t("Stock quantity") + (isMeasured(soldBy) ? " (" + soldBy + ")" : "")}>
+        <input style={inputStyle} type="number" inputMode="decimal" step={soldBy === "kg" ? "0.01" : soldBy === "ml" ? "0.1" : "1"} placeholder="0" value={stock} onChange={(e) => setStock(e.target.value)} />
+      </Field>
+
+      <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Category (optional)")}>
+            <input style={inputStyle} list={catListId} placeholder={t("e.g., Inumin")} value={category} onChange={(e) => setCategory(e.target.value)} />
+            <datalist id={catListId}>
+              {CATEGORY_SUGGESTIONS.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </Field>
+        </div>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Low stock at (opt, default {0})", [DEFAULT_THRESHOLD[soldBy]])}>
+            <input style={inputStyle} type="number" inputMode="decimal" placeholder={String(DEFAULT_THRESHOLD[soldBy])} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+          </Field>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Expiry date (opt)")}>
+            <input style={inputStyle} type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+          </Field>
+        </div>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Restock to (opt)")}>
+            <input style={inputStyle} type="number" inputMode="decimal" placeholder={t("auto")} value={restockTo} onChange={(e) => setRestockTo(e.target.value)} />
+          </Field>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Dumadating bilang (opt)")}>
+            <input style={inputStyle} list="pack-names-form" placeholder={t("sako, pack, kahon...")} value={packName} onChange={(e) => setPackName(e.target.value)} />
+            <datalist id="pack-names-form">
+              {["sako", "pack", "kahon", "case", "tray", "bundle"].map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </Field>
+        </div>
+        <div style={{ flex: 1 }}>
+          <Field label={t("Laman ng 1 {0} ({1})", [packName.trim() || "pack", unitTag(soldBy)])}>
+            <input style={inputStyle} type="number" inputMode="decimal" placeholder={t("e.g., 50")} value={packSize} onChange={(e) => setPackSize(e.target.value)} />
+          </Field>
+        </div>
+      </div>
+
+      <button
+        disabled={!valid}
+        onClick={() =>
+          onSave({
+            id: initial?.id,
+            name: name.trim(),
+            soldBy,
+            price: Number(price) || 0,
+            cost: Number(cost) || 0,
+            stock: Number(stock) || 0,
+            category: category.trim(),
+            lowStockThreshold: threshold === "" ? null : Number(threshold),
+            expiry: expiry || null,
+            restockTo: restockTo === "" ? null : Number(restockTo),
+            pinned: !!initial?.pinned,
+            packName: packName.trim() || null,
+            packSize: packSize === "" || !(Number(packSize) > 0) ? null : Number(packSize),
+          })
+        }
+        style={{ width: "100%", background: valid ? GOLD : CARD2, color: valid ? "#141414" : MUTED, border: "none", borderRadius: 10, padding: "16px", fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: valid ? "pointer" : "default", marginTop: 4 }}
+      >
+        {initial ? t("Save changes") : t("Add product")}
+      </button>
+
+      {initial && (
+        <button onClick={onDelete} style={{ width: "100%", background: "transparent", color: DANGER, border: `1px solid ${DANGER}`, borderRadius: 10, padding: "14px", fontSize: 15, fontFamily: SERIF, cursor: "pointer", marginTop: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          <Trash2 size={16} /> {t("Delete product ")}</button>
+      )}
+    </Sheet>
+  );
+}
+
+// ---------- SELL TAB ----------
+function SellTab({ products, cart, onAddToCart, onEditKg, onTogglePin, soldCounts, held, onResume }) {
+  const [q, setQ] = useState("");
+  const filtered = products.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+  const favs = filtered.filter((p) => p.pinned).sort((a, b) => (soldCounts[b.id] || 0) - (soldCounts[a.id] || 0));
+  const grouped = groupByCategory(filtered.filter((p) => !p.pinned));
+
+  const renderRow = (p) => {
+    const out = isOut(p);
+    const inCart = cart.find((c) => c.productId === p.id);
+    const isKg = isMeasured(p.soldBy);
+    const tappable = isKg && !out;
+    return (
+      <div
+        key={p.id}
+        onClick={tappable ? () => onEditKg(p.id) : undefined}
+        onKeyDown={tappable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onEditKg(p.id); } } : undefined}
+        role={tappable ? "button" : undefined}
+        tabIndex={tappable ? 0 : undefined}
+        aria-label={tappable ? t("{0}, ilagay ang dami", [p.name]) : undefined}
+        style={{
+          background: CARD,
+          cursor: tappable ? "pointer" : "default",
+          border: `1px solid ${out ? BORDER : isLow(p) ? GOLD : inCart ? GOLD : BORDER}`,
+          borderRadius: 12,
+          padding: "8px 14px 8px 4px",
+          display: "flex",
+          alignItems: "center",
+          opacity: out ? 0.5 : 1,
+        }}
+      >
+        <button
+          onClick={(e) => { e.stopPropagation(); onTogglePin(p.id); }}
+          aria-pressed={!!p.pinned}
+          aria-label={t("Favorite {0}", [p.name])}
+          style={{ minWidth: 44, minHeight: 44, background: "transparent", border: "none", fontSize: 22, cursor: "pointer", color: p.pinned ? GOLD : MUTED, flexShrink: 0 }}
+        >
+          {p.pinned ? "\u2605" : "\u2606"}
+        </button>
+        <div style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 16 }}>{p.name}<ExpiryBadge p={p} /></div>
+            <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>
+              {peso(p.price)} {"/ " + unitTag(p.soldBy)} &middot; <StockBadge p={p} />
+            </div>
+          </div>
+          {out ? (
+            <div style={{ color: MUTED, fontSize: 13, flexShrink: 0 }}>{t("out")}</div>
+          ) : !isKg ? (
+            inCart ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                <RoundBtn onClick={() => onAddToCart(p, -1)}>
+                  <Minus size={14} />
+                </RoundBtn>
+                <span style={{ fontSize: 15, minWidth: 40, textAlign: "center" }}>{fmtQty(inCart.qty, p.soldBy)}</span>
+                <RoundBtn onClick={() => onAddToCart(p, 1)}>
+                  <Plus size={14} />
+                </RoundBtn>
+              </div>
+            ) : (
+              <button
+                onClick={() => onAddToCart(p, 1)}
+                aria-label={t("Add {0}", [p.name])}
+                style={{ background: GOLD_DIM, border: `1px solid ${GOLD}`, color: GOLD, borderRadius: "50%", width: 42, height: 42, fontSize: 22, fontWeight: 300, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
+              >
+                +
+              </button>
+            )
+          ) : (
+            <KgTapSummary qty={inCart ? inCart.qty : 0} price={p.price} unit={p.soldBy} />
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      <div style={{ padding: "18px 20px 10px" }}>
+        <div style={{ position: "relative" }}>
+          <Search size={16} color={MUTED} style={{ position: "absolute", left: 14, top: 15 }} />
+          <input style={{ ...inputStyle, paddingLeft: 38 }} placeholder={t("Search products...")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </div>
+
+      {held.length > 0 && (
+        <div style={{ padding: "0 20px 8px" }}>
+          <div style={{ color: MUTED, fontSize: 13, marginBottom: 6 }}>{t("Naka-hold")}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {held.map((h) => {
+              const t = h.cart.reduce((sum, c) => sum + c.qty * c.price, 0);
+              return (
+                <button key={h.id} onClick={() => onResume(h.id)} style={{ minHeight: 44, background: "transparent", border: `1px solid ${GOLD}`, color: GOLD, borderRadius: 12, padding: "0 14px", fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+                  &#9654; {h.label} &middot; {peso(t)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {products.length === 0 ? (
+        <EmptyState icon={Receipt} title={t("No products yet")} subtitle={t("Add products in the Stock tab first.")} />
+      ) : filtered.length === 0 ? (
+        <EmptyState icon={Search} title={t("No matches")} subtitle={t("Try a different search term.")} />
+      ) : (
+        <div style={{ padding: "0 20px 90px" }}>
+          {favs.length > 0 && (
+            <div>
+              <CategoryHeader cat={"\u2605 " + t("Madalas")} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>{favs.map(renderRow)}</div>
+            </div>
+          )}
+          {grouped.map(({ cat, items }) => (
+            <div key={cat}>
+              {(grouped.length > 1 || favs.length > 0) && <CategoryHeader cat={cat} />}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>{items.map(renderRow)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- KG KEYPAD: tap a per-kilo product, type kilos or pesos ----------
+function KgTapSummary({ qty, price, unit }) {
+  if (qty > 0) {
+    return (
+      <div style={{ textAlign: "right", color: GOLD, fontSize: 14, flexShrink: 0 }}>
+        <div>{fmtMeasured(qty, unit)}</div>
+        <div>{peso(qty * price)}</div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ background: GOLD_DIM, border: `1px solid ${GOLD}`, color: GOLD, borderRadius: "50%", width: 34, height: 34, fontSize: 20, fontWeight: 300, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>+</div>
+  );
+}
+
+function KgKeypadSheet({ product, initialQty, onClose, onApply }) {
+  const price = Number(product.price);
+  const stock = Number(product.stock);
+  const unit = product.soldBy === "ml" ? "ml" : "kg";
+  const isMl = unit === "ml";
+  const R = isMl ? 10 : 1000;
+  const [mode, setMode] = useState("amt");
+  const [buf, setBuf] = useState(initialQty > 0 ? String(Number(Number(initialQty).toFixed(isMl ? 1 : 3))) : "");
+
+  const val = parseFloat(buf) || 0;
+  const q = mode === "amt" ? val : price > 0 ? val / price : 0;
+  const qR = Math.round(q * R) / R;
+  const over = qR > stock + 0.0001;
+
+  const keys = isMl
+    ? [["1"], ["2"], ["3"], ["250", 250], ["4"], ["5"], ["6"], ["500", 500], ["7"], ["8"], ["9"], ["750", 750], ["."], ["0"], ["C"], ["\u232B"]]
+    : [["1"], ["2"], ["3"], ["\u00BC", 0.25], ["4"], ["5"], ["6"], ["\u00BD", 0.5], ["7"], ["8"], ["9"], ["\u00BE", 0.75], ["."], ["0"], ["C"], ["\u232B"]];
+
+  const switchMode = (m) => {
+    if (m === mode) return;
+    const v = m === "amt" ? qR : Math.round(qR * price * 100) / 100;
+    setBuf(v > 0 ? String(v) : "");
+    setMode(m);
+  };
+
+  const press = (key, frac) => {
+    if (frac !== undefined) {
+      setMode("amt");
+      if (isMl) {
+        setBuf(String(frac));
+      } else {
+        const whole = Math.floor(mode === "amt" ? val : qR);
+        setBuf(String(whole + frac));
+      }
+      return;
+    }
+    if (key === "C") return setBuf("");
+    if (key === "\u232B") return setBuf((b) => b.slice(0, -1));
+    if (key === ".") return setBuf((b) => (b.includes(".") ? b : (b || "0") + "."));
+    setBuf((b) => {
+      const maxDec = mode === "amt" ? (isMl ? 1 : 3) : 2;
+      const i = b.indexOf(".");
+      if (i >= 0 && b.length - i - 1 >= maxDec) return b;
+      if (b === "0") return key;
+      return b.length < 7 ? b + key : b;
+    });
+  };
+
+  const big = mode === "amt" ? `${buf || "0"} ${unit}` : `\u20B1${buf || "0"}`;
+  const sub = mode === "amt" ? peso(qR * price) : fmtMeasured(qR, unit);
+  const label = over ? t("Lampas sa stock") : qR > 0 ? t("Idagdag sa cart") : initialQty > 0 ? t("Alisin sa cart") : t("Isara");
+
+  return (
+    <Sheet onClose={onClose} title={product.name}>
+      <div style={{ color: MUTED, fontSize: 13, marginTop: -12, marginBottom: 12 }}>{peso(price)} / {unit} &middot; {fmtMeasured(stock, unit)} {t("left")}</div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        {[{ id: "amt", label: isMl ? "ML" : t("Kilo") }, { id: "peso", label: t("Piso") }].map((o) => (
+          <button key={o.id} onClick={() => switchMode(o.id)} aria-pressed={mode === o.id} style={{ flex: 1, minHeight: 44, borderRadius: 10, border: `1px solid ${mode === o.id ? GOLD : BORDER}`, background: mode === o.id ? GOLD_DIM : CARD, color: mode === o.id ? GOLD : TEXT, fontFamily: SERIF, fontSize: 15, cursor: "pointer" }}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite" style={{ textAlign: "center", padding: "4px 0 14px" }}>
+        <div style={{ fontSize: 40, lineHeight: 1.15 }}>{big}</div>
+        <div style={{ fontSize: 16, marginTop: 2, color: over ? DANGER : GOLD }}>{over ? t("Lampas sa stock ({0} lang)", [fmtMeasured(stock, unit)]) : `= ${sub}`}</div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
+        {keys.map(([k, frac]) => (
+          <button
+            key={k}
+            onClick={() => press(k, frac)}
+            aria-label={k === "\u232B" ? t("Backspace") : k === "C" ? t("Clear") : k}
+            style={{ minHeight: 54, background: frac ? "var(--c-goldkey)" : CARD2, border: `1px solid ${frac ? GOLD_DIM : BORDER}`, borderRadius: 12, color: frac ? GOLD : TEXT, fontSize: frac && isMl ? 18 : 22, fontFamily: SERIF, cursor: "pointer", padding: 0 }}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
+      <button
+        disabled={over}
+        onClick={() => onApply(qR)}
+        style={{ width: "100%", minHeight: 52, marginTop: 12, background: over ? CARD2 : GOLD, color: over ? MUTED : "#141414", border: "none", borderRadius: 12, fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: over ? "default" : "pointer" }}
+      >
+        {label}
+      </button>
+    </Sheet>
+  );
+}
+
+function CartBar({ count, total, onCheckout, onHold }) {
+  return (
+    <div style={{ position: "absolute", bottom: 70, left: 16, right: 16, display: "flex", gap: 8, zIndex: 10 }}>
+      <button
+        onClick={onHold}
+        aria-label={t("I-hold ang order")}
+        style={{ minHeight: 50, background: BG, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 14, padding: "0 16px", fontFamily: SERIF, fontSize: 15, cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.4)" }}
+      >
+        {t("Hold ")}</button>
+      <button
+        onClick={onCheckout}
+        style={{
+          flex: 1,
+          background: GOLD,
+          color: "#141414",
+          border: "none",
+          borderRadius: 14,
+          padding: "14px 18px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontFamily: SERIF,
+          fontSize: 15,
+          fontWeight: 600,
+          cursor: "pointer",
+          boxShadow: "0 4px 14px rgba(0,0,0,0.4)",
+        }}
+      >
+        <span>
+          {count} {t("item")}{count > 1 ? "s" : ""} &middot; {peso(total)}
+        </span>
+        <span>{t("Checkout →")}</span>
+      </button>
+    </div>
+  );
+}
+
+// ---------- SELL SHEET ----------
+function CheckoutSheet({ cart, products, onClose, onUpdateQty, onRemove, onConfirm, onEditKg }) {
+  const [mode, setMode] = useState("paid"); // paid | utang
+  const [customer, setCustomer] = useState("");
+  const [received, setReceived] = useState("");
+
+  const total = cart.reduce((s, c) => s + c.qty * c.price, 0);
+  const valid = cart.length > 0 && (mode === "paid" || customer.trim().length > 0);
+  const receivedNum = Number(received) || 0;
+  const change = receivedNum - total;
+
+  return (
+    <Sheet onClose={onClose} title={(cart.length > 1 ? t("Checkout ({0} items)", [cart.length]) : t("Checkout ({0} item)", [cart.length]))}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
+        {cart.map((c) => {
+          const product = products.find((p) => p.id === c.productId);
+          const stock = product ? Number(product.stock) : c.qty;
+          const isKg = isMeasured(c.soldBy);
+          return (
+            <div key={c.productId} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <div style={{ fontSize: 15 }}>{c.name}</div>
+                <button onClick={() => onRemove(c.productId)} style={{ background: "transparent", border: "none", color: MUTED, cursor: "pointer" }}>
+                  <X size={16} />
+                </button>
+              </div>
+              {isKg ? (
+                <button onClick={() => onEditKg(c.productId)} aria-label={t("Palitan ang dami ng {0}", [c.name])} style={{ width: "100%", minHeight: 44, display: "flex", justifyContent: "space-between", alignItems: "center", background: CARD2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", color: TEXT, fontFamily: SERIF, fontSize: 15, cursor: "pointer" }}><span>{fmtMeasured(c.qty, c.soldBy)}</span><span style={{ color: GOLD, display: "flex", alignItems: "center", gap: 8 }}>{peso(c.qty * c.price)} <Pencil size={13} /></span></button>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <RoundBtn onClick={() => onUpdateQty(c.productId, c.qty - 1, stock)}>
+                      <Minus size={14} />
+                    </RoundBtn>
+                    <span style={{ fontSize: 15, minWidth: 46, textAlign: "center" }}>{fmtQty(c.qty, c.soldBy)}</span>
+                    <RoundBtn onClick={() => onUpdateQty(c.productId, c.qty + 1, stock)}>
+                      <Plus size={14} />
+                    </RoundBtn>
+                  </div>
+                  <div style={{ color: GOLD, fontSize: 15 }}>{peso(c.qty * c.price)}</div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <Field label={t("Payment")}>
+        <div style={{ display: "flex", gap: 12 }}>
+          {[
+            { id: "paid", label: t("Bayad na") },
+            { id: "utang", label: t("Utang") },
+          ].map((opt) => {
+            const active = mode === opt.id;
+            return (
+              <button key={opt.id} onClick={() => setMode(opt.id)} style={{ flex: 1, background: active ? GOLD_DIM : CARD, border: `1px solid ${active ? GOLD : BORDER}`, borderRadius: 10, padding: "14px", color: active ? GOLD : TEXT, fontFamily: SERIF, fontSize: 15, cursor: "pointer" }}>
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+
+      {mode === "utang" && (
+        <Field label={t("Customer name")}>
+          <input style={inputStyle} placeholder={t("e.g., Aling Nena")} value={customer} onChange={(e) => setCustomer(e.target.value)} />
+        </Field>
+      )}
+
+      {mode === "paid" && (
+        <Field label={t("Bayad ng customer (opsyonal)")}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginBottom: 10 }}>
+            {[Number(total.toFixed(2)), ...[20, 50, 100, 200, 500, 1000].filter((b) => b > total).slice(0, 3)].map((v, i) => {
+              const sel = Number(received) === v;
+              return (
+                <button key={i} onClick={() => setReceived(String(v))} style={{ minHeight: 48, background: sel ? GOLD_DIM : CARD2, border: `1px solid ${sel ? GOLD : BORDER}`, borderRadius: 10, color: sel || i === 0 ? GOLD : TEXT, fontFamily: SERIF, fontSize: 15, cursor: "pointer" }}>
+                  {i === 0 ? t("Exact") : "\u20B1" + v}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            style={inputStyle}
+            type="number"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={received}
+            onChange={(e) => setReceived(e.target.value)}
+          />
+          {received !== "" && (
+            <div
+              style={{
+                marginTop: 10,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                background: change >= 0 ? GOLD_DIM : DANGER_DIM,
+                border: `1px solid ${change >= 0 ? GOLD : DANGER}`,
+                borderRadius: 10,
+                padding: "12px 14px",
+              }}
+            >
+              <span style={{ fontSize: 14, color: change >= 0 ? GOLD : DANGER }}>{change >= 0 ? t("Sukli (change)") : t("Kulang (short)")}</span>
+              <span style={{ fontSize: 18, color: change >= 0 ? GOLD : DANGER, fontWeight: 600 }}>{peso(Math.abs(change))}</span>
+            </div>
+          )}
+        </Field>
+      )}
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 0", borderTop: `1px solid ${BORDER}`, marginBottom: 18 }}>
+        <span style={{ color: MUTED, fontSize: 15 }}>{t("Total")}</span>
+        <span style={{ color: GOLD, fontSize: 24 }}>{peso(total)}</span>
+      </div>
+
+      <button
+        disabled={!valid}
+        onClick={() => onConfirm({ customer: customer.trim(), isPaid: mode === "paid" })}
+        style={{ width: "100%", background: valid ? GOLD : CARD2, color: valid ? "#141414" : MUTED, border: "none", borderRadius: 10, padding: "16px", fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: valid ? "pointer" : "default" }}
+      >
+        {t("Confirm sale ")}</button>
+    </Sheet>
+  );
+}
+
+function RoundBtn({ onClick, children }) {
+  return (
+    <button onClick={onClick} style={{ width: 42, height: 42, borderRadius: "50%", background: CARD2, border: `1px solid ${BORDER}`, color: TEXT, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+      {children}
+    </button>
+  );
+}
+
+// ---------- UTANG TAB ----------
+function UtangTab({ sales, customers, expandedCustomer, setExpandedCustomer, applyPayment, onEditInfo }) {
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("unpaid");
+  const [payFor, setPayFor] = useState(null);
+
+  const list = useMemo(() => {
+    const map = {};
+    sales
+      .filter((s) => s.customer)
+      .forEach((s) => {
+        if (!map[s.customer]) map[s.customer] = { name: s.customer, items: [], owed: 0, settled: 0 };
+        map[s.customer].items.push(s);
+        map[s.customer].owed += remainingOf(s);
+        map[s.customer].settled += Number(s.paidAmount || 0);
+      });
+    Object.values(map).forEach((c) => {
+      c.items.sort((a, b) => a.timestamp - b.timestamp);
+      c.oldestDate = c.items[0]?.timestamp;
+      c.info = customers[c.name] || {};
+    });
+    return Object.values(map).sort((a, b) => b.owed - a.owed || a.oldestDate - b.oldestDate);
+  }, [sales, customers]);
+
+  const filtered = list
+    .filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
+    .filter((c) => {
+      if (filter === "unpaid") return c.owed > 0.001;
+      if (filter === "paid") return c.owed <= 0.001 && c.settled > 0;
+      return true;
+    });
+
+  const today = startOfDay(Date.now());
+
+  return (
+    <div>
+      <div style={{ padding: "18px 20px 10px" }}>
+        <div style={{ position: "relative", marginBottom: 14 }}>
+          <Search size={16} color={MUTED} style={{ position: "absolute", left: 14, top: 15 }} />
+          <input style={{ ...inputStyle, paddingLeft: 38 }} placeholder={t("Hanapin ang pangalan...")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          {[
+            { id: "unpaid", label: t("May utang") },
+            { id: "paid", label: t("Bayad na") },
+            { id: "all", label: t("Lahat") },
+          ].map((opt) => {
+            const active = filter === opt.id;
+            return (
+              <button key={opt.id} onClick={() => setFilter(opt.id)} style={{ background: active ? GOLD : CARD, color: active ? "#141414" : TEXT, border: `1px solid ${active ? GOLD : BORDER}`, borderRadius: 20, padding: "8px 16px", fontSize: 14, fontFamily: SERIF, cursor: "pointer" }}>
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState icon={Users} title={filter === "unpaid" ? t("Walang utang") : t("Walang makita")} subtitle={filter === "unpaid" ? t("Wala pang hindi pa nababayaran.") : t("Try a different filter or search.")} />
+      ) : (
+        <div style={{ padding: "6px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {filtered.map((c) => {
+            const expanded = expandedCustomer === c.name;
+            const overLimit = c.info.limit && Number(c.info.limit) > 0 && c.owed > Number(c.info.limit);
+            const dueTs = c.info.dueDate ? new Date(c.info.dueDate).getTime() : null;
+            const overdue = dueTs && dueTs < today && c.owed > 0.001;
+
+            return (
+              <div key={c.name} style={{ background: CARD, border: `1px solid ${overLimit ? DANGER : BORDER}`, borderRadius: 12, overflow: "hidden" }}>
+                <button
+                  onClick={() => setExpandedCustomer(expanded ? null : c.name)}
+                  style={{ width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", color: TEXT, fontFamily: SERIF }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 16 }}>{c.name}</div>
+                    <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>
+                      {t("Since ")}{fmtDate(c.oldestDate)} &middot; {c.items.length} {t("item")}{c.items.length > 1 ? "s" : ""}
+                    </div>
+                    {(overLimit || overdue) && (
+                      <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                        {overLimit && <span style={{ fontSize: 13, color: DANGER, border: `1px solid ${DANGER}`, borderRadius: 20, padding: "2px 8px" }}>{t("lampas sa limit")}</span>}
+                        {overdue && <span style={{ fontSize: 13, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 20, padding: "2px 8px" }}>{t("lampas na sa due date")}</span>}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: 8 }}>
+                    <div style={{ color: c.owed > 0.001 ? DANGER : GOLD, fontSize: 17 }}>{c.owed > 0.001 ? peso(c.owed) : t("Bayad na")}</div>
+                    {expanded ? <ChevronDown size={16} color={MUTED} /> : <ChevronRight size={16} color={MUTED} />}
+                  </div>
+                </button>
+
+                {expanded && (
+                  <div style={{ borderTop: `1px solid ${BORDER}`, padding: "10px 16px 16px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                      {c.info.phone ? <div style={{ fontSize: 13, color: MUTED }}>{c.info.phone}</div> : <div />}
+                      <button
+                        onClick={() => onEditInfo(c.name)}
+                        style={{ display: "flex", alignItems: "center", gap: 6, background: "transparent", border: `1px solid ${BORDER}`, borderRadius: 8, padding: "6px 10px", color: MUTED, fontFamily: SERIF, fontSize: 13, cursor: "pointer" }}
+                      >
+                        <Pencil size={12} /> {t("Edit info ")}</button>
+                    </div>
+
+                    {c.items
+                      .slice()
+                      .reverse()
+                      .map((it) => {
+                        const rem = remainingOf(it);
+                        return (
+                          <div key={it.id} style={{ padding: "10px 0", borderBottom: `1px solid ${BORDER}` }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                              <span>
+                                {it.name} &middot; {fmtQty(it.qty, it.soldBy)}
+                              </span>
+                              <span style={{ color: rem > 0.001 ? DANGER : GOLD }}>{peso(it.total)}</span>
+                            </div>
+                            <div style={{ fontSize: 13, color: MUTED, marginTop: 3 }}>{t("Nag-utang: ")}{fmtDate(it.timestamp)}</div>
+                            {rem > 0.001 && Number(it.paidAmount || 0) > 0 && (
+                              <div style={{ fontSize: 13, color: GOLD, marginTop: 2 }}>
+                                {t("Nabayaran na: ")}{peso(it.paidAmount)} {t("· Natitira: ")}{peso(rem)}
+                              </div>
+                            )}
+                            {it.payments && it.payments.length > 0 && (
+                              <div style={{ marginTop: 4 }}>
+                                {it.payments.map((pay) => (
+                                  <div key={pay.id} style={{ fontSize: 13, color: MUTED }}>
+                                    {t("Bayad ")}{peso(pay.amount)} &middot; {fmtDate(pay.timestamp)}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                    {c.owed > 0.001 && (
+                      <div style={{ marginTop: 12 }}>
+                        {payFor === c.name ? (
+                          <PayForm max={c.owed} onCancel={() => setPayFor(null)} onSubmit={(amt) => { applyPayment(c.name, amt); setPayFor(null); }} />
+                        ) : (
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <button onClick={() => setPayFor(c.name)} style={{ flex: 1, background: CARD2, color: TEXT, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "10px", fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+                              {t("Magbayad ng konti ")}</button>
+                            <button
+                              onClick={() => applyPayment(c.name, c.owed)}
+                              style={{ flex: 1, background: GOLD, color: "#141414", border: "none", borderRadius: 8, padding: "10px", fontFamily: SERIF, fontSize: 14, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                            >
+                              <Check size={15} /> {t("Bayad na lahat ")}</button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PayForm({ max, onCancel, onSubmit }) {
+  const [amt, setAmt] = useState("");
+  const num = Math.min(Number(amt) || 0, max);
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+        <input style={{ ...inputStyle, flex: 1 }} type="number" inputMode="decimal" placeholder={t("hanggang {0}", [peso(max)])} value={amt} onChange={(e) => setAmt(e.target.value)} autoFocus />
+      </div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={onCancel} style={{ flex: 1, background: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "10px", fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+          {t("Kanselahin ")}</button>
+        <button disabled={num <= 0} onClick={() => onSubmit(num)} style={{ flex: 1, background: num > 0 ? GOLD : CARD2, color: num > 0 ? "#141414" : MUTED, border: "none", borderRadius: 8, padding: "10px", fontFamily: SERIF, fontSize: 14, fontWeight: 600, cursor: num > 0 ? "pointer" : "default" }}>
+          {t("Bayad ")}{num > 0 ? peso(num) : ""}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- CUSTOMER INFO SHEET ----------
+function CustomerInfoSheet({ name, info, onClose, onSave }) {
+  const [phone, setPhone] = useState(info.phone || "");
+  const [dueDate, setDueDate] = useState(info.dueDate || "");
+  const [note, setNote] = useState(info.note || "");
+  const [limit, setLimit] = useState(info.limit ?? "");
+
+  return (
+    <Sheet onClose={onClose} title={name}>
+      <Field label={t("Contact number (optional)")}>
+        <input style={inputStyle} type="tel" placeholder={t("09xx xxx xxxx")} value={phone} onChange={(e) => setPhone(e.target.value)} />
+      </Field>
+      <Field label={t("Due date / paalala (optional)")}>
+        <input style={inputStyle} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+      </Field>
+      <Field label={t("Utang limit, \\u20B1 (optional)")}>
+        <input style={inputStyle} type="number" inputMode="decimal" placeholder={t("e.g., 500")} value={limit} onChange={(e) => setLimit(e.target.value)} />
+      </Field>
+      <Field label={t("Note (optional)")}>
+        <input style={inputStyle} placeholder={t("e.g., kapitbahay, tita ni Jun")} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <button
+        onClick={() => onSave({ phone: phone.trim(), dueDate, note: note.trim(), limit: limit === "" ? null : Number(limit) })}
+        style={{ width: "100%", background: GOLD, color: "#141414", border: "none", borderRadius: 10, padding: "16px", fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: "pointer" }}
+      >
+        {t("Save info ")}</button>
+    </Sheet>
+  );
+}
+
+// ---------- REPORTS TAB ----------
+function ReportsTab({ sales, totalStockPieces, totalStockKg, totalStockMl, products, onEditSale, onUndoLast, onOpenClosing, onOpenCashDrawer }) {
+  const [range, setRange] = useState("today");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [confirmUndo, setConfirmUndo] = useState(false);
+
+  const scopedSales = sales.filter((s) => inRange(s.timestamp, range, customStart, customEnd));
+
+  let revenue = 0;
+  let profit = 0;
+  sales.forEach((s) => {
+    const rate = marginRateOf(s);
+    (s.payments || []).forEach((p) => {
+      if (inRange(p.timestamp, range, customStart, customEnd)) {
+        revenue += p.amount;
+        profit += p.amount * rate;
+      }
+    });
+  });
+
+  const productsSold = scopedSales.reduce((s, x) => s + Number(x.qty), 0);
+
+  const bestSellers = useMemo(() => {
+    const map = {};
+    scopedSales.forEach((s) => {
+      if (!map[s.productId]) map[s.productId] = { name: s.name, qty: 0, total: 0, soldBy: s.soldBy };
+      map[s.productId].qty += Number(s.qty);
+      map[s.productId].total += Number(s.total);
+    });
+    return Object.values(map)
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 5);
+  }, [scopedSales]);
+
+  const slowMovers = useMemo(() => {
+    const wk = Date.now() - 7 * 86400000;
+    const c = {};
+    sales.forEach((sl) => {
+      if (sl.timestamp >= wk) c[sl.productId] = (c[sl.productId] || 0) + Number(sl.qty);
+    });
+    return products
+      .filter((p) => Number(p.stock) > 0 && (c[p.id] || 0) <= SLOW_LIMIT[p.soldBy])
+      .map((p) => ({ p, sold: c[p.id] || 0, tied: Number(p.stock) * Number(p.cost || 0) }))
+      .sort((a, b) => b.tied - a.tied)
+      .slice(0, 5);
+  }, [sales, products]);
+
+  const lastSale = sales.length > 0 ? sales[sales.length - 1] : null;
+  const lastBatch = lastSale ? (lastSale.batchId ? sales.filter((s) => s.batchId === lastSale.batchId) : [lastSale]) : [];
+  const canUndo = lastBatch.length > 0 && lastBatch.every((s) => (s.customer ? (s.payments || []).length === 0 : true));
+
+  return (
+    <div style={{ padding: "18px 20px" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 14, overflowX: "auto", paddingBottom: 2 }}>
+        {[
+          { id: "today", label: t("Today") },
+          { id: "week", label: t("This week") },
+          { id: "month", label: t("This month") },
+          { id: "all", label: t("All time") },
+          { id: "custom", label: t("Custom") },
+        ].map((opt) => {
+          const active = range === opt.id;
+          return (
+            <button key={opt.id} onClick={() => setRange(opt.id)} style={{ background: active ? GOLD : CARD, color: active ? "#141414" : TEXT, border: `1px solid ${active ? GOLD : BORDER}`, borderRadius: 20, padding: "8px 16px", fontSize: 13, fontFamily: SERIF, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {range === "custom" && (
+        <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+          <input style={{ ...inputStyle, fontSize: 14 }} type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+          <input style={{ ...inputStyle, fontSize: 14 }} type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+        <StatCard label={t("Sales")} value={scopedSales.length} />
+        <StatCard label={t("Products sold")} value={Number(productsSold.toFixed(2))} />
+        <StatCard label={t("Revenue")} value={peso(revenue)} gold />
+        <StatCard label={t("Profit")} value={peso(profit)} gold />
+      </div>
+      <div style={{ fontSize: 13, color: MUTED, marginBottom: 16, lineHeight: 1.5 }}>
+        {t("Revenue at Profit ay batay lamang sa aktwal na nabayaran — hindi kasama ang hindi pa nababayarang utang. ")}</div>
+
+      <button
+        onClick={onOpenCashDrawer}
+        style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: GOLD_DIM, border: `1px solid ${GOLD}`, borderRadius: 10, padding: "14px", color: GOLD, fontFamily: SERIF, fontSize: 15, fontWeight: 600, cursor: "pointer", marginBottom: 10 }}
+      >
+        <Wallet size={17} /> {t("Cash drawer ")}</button>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+        <button onClick={onOpenClosing} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px", color: TEXT, fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+          <ClipboardList size={16} /> {t("Closing summary ")}</button>
+        {lastSale && (
+          <button
+            disabled={!canUndo}
+            onClick={() => {
+              if (!confirmUndo) {
+                setConfirmUndo(true);
+                return;
+              }
+              onUndoLast();
+              setConfirmUndo(false);
+            }}
+            title={!canUndo ? t("Hindi na ma-undo dahil may bayad na") : ""}
+            style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: confirmUndo ? DANGER_DIM : CARD, border: `1px solid ${confirmUndo ? DANGER : BORDER}`, borderRadius: 10, padding: "12px", color: canUndo ? (confirmUndo ? DANGER : TEXT) : MUTED, fontFamily: SERIF, fontSize: 14, cursor: canUndo ? "pointer" : "default", opacity: canUndo ? 1 : 0.5 }}
+          >
+            <Undo2 size={16} /> {confirmUndo ? t("Confirm undo") : lastBatch.length > 1 ? t("Undo last checkout ({0})", [lastBatch.length]) : t("Undo last sale")}
+          </button>
+        )}
+      </div>
+
+      {bestSellers.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: MUTED, fontSize: 15, marginBottom: 10 }}>
+            <TrendingUp size={16} /> {t("Best sellers ")}</div>
+          <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "6px 16px" }}>
+            {bestSellers.map((b, i) => (
+              <div key={b.name + i} style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: i < bestSellers.length - 1 ? `1px solid ${BORDER}` : "none" }}>
+                <span style={{ fontSize: 14 }}>
+                  {i + 1}. {b.name}
+                </span>
+                <span style={{ fontSize: 14, color: MUTED }}>
+                  {fmtQty(b.qty, b.soldBy)} &middot; {peso(b.total)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {slowMovers.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: MUTED, fontSize: 15, marginBottom: 10 }}>
+            <AlertTriangle size={16} /> {t("Mabagal ang benta (7 araw) ")}</div>
+          <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "6px 16px" }}>
+            {slowMovers.map(({ p, sold, tied }, i) => (
+              <div key={p.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: i < slowMovers.length - 1 ? `1px solid ${BORDER}` : "none" }}>
+                <div>
+                  <div style={{ fontSize: 14 }}>{p.name}</div>
+                  <div style={{ fontSize: 12, color: MUTED }}>
+                    {sold === 0 ? t("Walang benta") : t("Nabenta: {0}", [fmtQty(sold, p.soldBy)])} &middot; {fmtQty(p.stock, p.soldBy)} {t("left ")}</div>
+                </div>
+                <div style={{ textAlign: "right", color: tied > 0 ? DANGER : MUTED, fontSize: 14 }}>
+                  {tied > 0 ? peso(tied) : "\u2014"}
+                  <div style={{ fontSize: 11, color: MUTED }}>{t("naka-tengga")}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "16px", marginBottom: 20 }}>
+        <Row label={t("Stock \\u2014 pieces")} value={`${totalStockPieces} pc`} />
+        <div style={{ height: 1, background: BORDER, margin: "10px 0" }} />
+        <Row label={t("Stock \\u2014 by weight")} value={`${totalStockKg.toFixed(2)} kg`} />
+        <div style={{ height: 1, background: BORDER, margin: "10px 0" }} />
+        <Row label={t("Stock \\u2014 by volume")} value={`${Number(totalStockMl.toFixed(1))} ml`} />
+      </div>
+
+      <div style={{ fontSize: 15, color: MUTED, marginBottom: 10 }}>{t("Sales")}</div>
+
+      {scopedSales.length === 0 ? (
+        <EmptyState icon={Receipt} title={t("No sales yet")} subtitle={t("Completed sales will show up here.")} />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {scopedSales
+            .slice()
+            .reverse()
+            .map((s) => {
+              const rem = remainingOf(s);
+              return (
+                <div key={s.id} onClick={() => onEditSale(s.batchId || s.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onEditSale(s.batchId || s.id); } }} role="button" tabIndex={0} aria-label={t("I-edit ang sale ng {0}", [s.name])} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 15 }}>{s.name}</div>
+                    <div style={{ fontSize: 13, color: MUTED, marginTop: 3 }}>
+                      {fmtQty(s.qty, s.soldBy)} &middot; {range !== "today" ? `${fmtDateShort(s.timestamp)}, ` : ""}
+                      {new Date(s.timestamp).toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                    {s.customer && <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>{s.customer}</div>}
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ color: GOLD, fontSize: 15 }}>{peso(s.total)}</div>
+                    {s.customer && <div style={{ fontSize: 13, color: rem > 0.001 ? DANGER : MUTED, marginTop: 2 }}>{rem > 0.001 ? t("utang \u00b7 {0} natitira", [peso(rem)]) : t("bayad na")}</div>}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatCard({ label, value, gold }) {
+  return (
+    <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "16px" }}>
+      <div style={{ color: MUTED, fontSize: 14, marginBottom: 6 }}>{label}</div>
+      <div style={{ color: gold ? GOLD : TEXT, fontSize: 24 }}>{value}</div>
+    </div>
+  );
+}
+
+function Row({ label, value }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <span style={{ color: MUTED, fontSize: 15 }}>{label}</span>
+      <span style={{ fontSize: 17 }}>{value}</span>
+    </div>
+  );
+}
+
+// ---------- CLOSING SUMMARY ----------
+function ClosingSummarySheet({ sales, products, onClose }) {
+  const todaySales = sales.filter((s) => sameDay(s.timestamp));
+  let revenue = 0;
+  let profit = 0;
+  let utangGiven = 0;
+  let utangCollected = 0;
+  sales.forEach((s) => {
+    const rate = marginRateOf(s);
+    (s.payments || []).forEach((p) => {
+      if (sameDay(p.timestamp)) {
+        revenue += p.amount;
+        profit += p.amount * rate;
+        if (s.customer) utangCollected += p.amount;
+      }
+    });
+  });
+  todaySales.forEach((s) => {
+    if (s.customer) utangGiven += s.total;
+  });
+
+  const [copyLabel, setCopyLabel] = useState(t("Copy summary"));
+  const text = [
+    t("Counter \u2014 Closing Summary"),
+    new Date().toLocaleDateString(loc(), { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
+    ``,
+    t("Sales: {0}", [todaySales.length]),
+    t("Revenue collected: {0}", [peso(revenue)]),
+    t("Profit: {0}", [peso(profit)]),
+    t("New utang today: {0}", [peso(utangGiven)]),
+    t("Utang payments collected: {0}", [peso(utangCollected)]),
+    ``,
+    products.length > 0 ? t("Low / out of stock:") : t("Stock: all okay"),
+    ...products.map((p) => `- ${p.name}: ${fmtQty(p.stock, p.soldBy)}${isOut(p) ? " " + t("(OUT)") : ""}`),
+  ].join("\n");
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyLabel(t("Copied!"));
+    } catch (e) {
+      setCopyLabel(t("Couldn't copy"));
+    }
+    setTimeout(() => setCopyLabel(t("Copy summary")), 2000);
+  };
+
+  return (
+    <Sheet onClose={onClose} title={t("Closing summary")}>
+      <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "16px", marginBottom: 16 }}>
+        <Row label={t("Sales")} value={todaySales.length} />
+        <Divider />
+        <Row label={t("Revenue collected")} value={peso(revenue)} />
+        <Divider />
+        <Row label={t("Profit")} value={peso(profit)} />
+        <Divider />
+        <Row label={t("New utang today")} value={peso(utangGiven)} />
+        <Divider />
+        <Row label={t("Utang payments collected")} value={peso(utangCollected)} />
+      </div>
+
+      {products.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ color: MUTED, fontSize: 14, marginBottom: 8 }}>{t("Low / out of stock")}</div>
+          <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "4px 16px" }}>
+            {products.map((p, i) => (
+              <div key={p.id} style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: i < products.length - 1 ? `1px solid ${BORDER}` : "none" }}>
+                <span style={{ fontSize: 14 }}>{p.name}</span>
+                <span style={{ fontSize: 14, color: isOut(p) ? DANGER : GOLD }}>{fmtQty(p.stock, p.soldBy)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <button onClick={copy} style={{ width: "100%", background: GOLD, color: "#141414", border: "none", borderRadius: 10, padding: "16px", fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+        <Copy size={16} /> {copyLabel}
+      </button>
+    </Sheet>
+  );
+}
+function Divider() {
+  return <div style={{ height: 1, background: BORDER, margin: "10px 0" }} />;
+}
+
+// ---------- CASH DRAWER ----------
+function CashDrawerSheet({ sales, cashLogs, cashSessions, onClose, onSetOpening, onSetClosing, onAddLog, onRemoveLog }) {
+  const session = cashSessions[todayKey()] || {};
+  const [openingInput, setOpeningInput] = useState(session.opening ?? "");
+  const [closingInput, setClosingInput] = useState(session.closing ?? "");
+  const [showAddLog, setShowAddLog] = useState(false);
+
+  const todayLogs = cashLogs.filter((l) => sameDay(l.timestamp));
+  const totalOut = todayLogs.reduce((s, l) => s + l.amount, 0);
+
+  let cashInToday = 0;
+  sales.forEach((s) => {
+    (s.payments || []).forEach((p) => {
+      if (sameDay(p.timestamp)) cashInToday += p.amount;
+    });
+  });
+
+  const hasOpening = session.opening !== undefined && session.opening !== null;
+  const expected = (hasOpening ? session.opening : 0) + cashInToday - totalOut;
+  const hasClosing = session.closing !== undefined && session.closing !== null;
+  const diff = hasClosing ? session.closing - expected : null;
+
+  return (
+    <Sheet onClose={onClose} title={t("Cash drawer")}>
+      <div style={{ color: MUTED, fontSize: 13, marginBottom: 18, lineHeight: 1.5 }}>
+        {t("Bilangin ang pera sa register sa umaga at sa gabi para malaman kung tumpak, may sobra, o may kulang. ")}</div>
+
+      <Field label={t("Panimulang pera ngayong umaga (opening)")}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            style={{ ...inputStyle, flex: 1 }}
+            type="number"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={openingInput}
+            onChange={(e) => setOpeningInput(e.target.value)}
+          />
+          <button
+            disabled={openingInput === ""}
+            onClick={() => onSetOpening(openingInput)}
+            style={{ background: openingInput !== "" ? GOLD : CARD2, color: openingInput !== "" ? "#141414" : MUTED, border: "none", borderRadius: 10, padding: "0 18px", fontFamily: SERIF, fontSize: 14, fontWeight: 600, cursor: openingInput !== "" ? "pointer" : "default" }}
+          >
+            {t("Save ")}</button>
+        </div>
+        {hasOpening && <div style={{ fontSize: 13, color: GOLD, marginTop: 6 }}>{t("Naka-save: ")}{peso(session.opening)}</div>}
+      </Field>
+
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <div style={{ fontSize: 14, color: MUTED }}>{t("Cash na kinuha ngayon")}</div>
+          <button
+            onClick={() => setShowAddLog(true)}
+            style={{ display: "flex", alignItems: "center", gap: 4, background: CARD2, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "6px 10px", color: TEXT, fontFamily: SERIF, fontSize: 13, cursor: "pointer" }}
+          >
+            <Plus size={13} /> {t("Add ")}</button>
+        </div>
+
+        {showAddLog && (
+          <AddCashLogForm
+            onCancel={() => setShowAddLog(false)}
+            onSubmit={(amount, reason) => {
+              onAddLog(amount, reason);
+              setShowAddLog(false);
+            }}
+          />
+        )}
+
+        {todayLogs.length === 0 && !showAddLog ? (
+          <div style={{ color: MUTED, fontSize: 13, textAlign: "center", padding: "16px 0" }}>{t("Wala pang nakuhang cash ngayon.")}</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: showAddLog ? 10 : 0 }}>
+            {todayLogs
+              .slice()
+              .reverse()
+              .map((l) => (
+                <div key={l.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14 }}>{l.reason || t("(walang detalye)")}</div>
+                    <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>{fmtDate(l.timestamp)}</div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, marginLeft: 8 }}>
+                    <span style={{ color: DANGER, fontSize: 14 }}>-{peso(l.amount)}</span>
+                    <button onClick={() => onRemoveLog(l.id)} style={{ background: "transparent", border: "none", color: MUTED, cursor: "pointer" }}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+        {todayLogs.length > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, fontSize: 13, color: MUTED }}>
+            <span>{t("Total na kinuha")}</span>
+            <span style={{ color: DANGER }}>-{peso(totalOut)}</span>
+          </div>
+        )}
+      </div>
+
+      <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "16px", marginBottom: 18 }}>
+        <Row label={t("Opening")} value={peso(hasOpening ? session.opening : 0)} />
+        <Divider />
+        <Row label={t("+ Cash sales ngayon")} value={peso(cashInToday)} />
+        <Divider />
+        <Row label={t("- Kinuhang cash")} value={peso(totalOut)} />
+        <Divider />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 15 }}>{t("Dapat nasa register ngayon")}</span>
+          <span style={{ fontSize: 19, color: GOLD }}>{peso(expected)}</span>
+        </div>
+      </div>
+
+      <Field label={t("Binilang na cash ngayong gabi (closing)")}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            style={{ ...inputStyle, flex: 1 }}
+            type="number"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={closingInput}
+            onChange={(e) => setClosingInput(e.target.value)}
+          />
+          <button
+            disabled={closingInput === ""}
+            onClick={() => onSetClosing(closingInput)}
+            style={{ background: closingInput !== "" ? GOLD : CARD2, color: closingInput !== "" ? "#141414" : MUTED, border: "none", borderRadius: 10, padding: "0 18px", fontFamily: SERIF, fontSize: 14, fontWeight: 600, cursor: closingInput !== "" ? "pointer" : "default" }}
+          >
+            {t("Save ")}</button>
+        </div>
+      </Field>
+
+      {hasClosing && (
+        <div
+          style={{
+            background: diff === 0 ? GOLD_DIM : diff > 0 ? GOLD_DIM : DANGER_DIM,
+            border: `1px solid ${diff === 0 ? GOLD : diff > 0 ? GOLD : DANGER}`,
+            borderRadius: 12,
+            padding: "16px",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: 14, color: diff === 0 || diff > 0 ? GOLD : DANGER, marginBottom: 4 }}>
+            {diff === 0 ? t("Tumpak! ✅") : diff > 0 ? t("May sobra") : t("May kulang")}
+          </div>
+          <div style={{ fontSize: 24, color: diff === 0 || diff > 0 ? GOLD : DANGER }}>{peso(Math.abs(diff))}</div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function AddCashLogForm({ onCancel, onSubmit }) {
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const valid = Number(amount) > 0;
+
+  return (
+    <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: 12, marginBottom: 10 }}>
+      <input
+        style={{ ...inputStyle, marginBottom: 8 }}
+        type="number"
+        inputMode="decimal"
+        placeholder={t("Halaga")}
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        autoFocus
+      />
+      <input
+        style={{ ...inputStyle, marginBottom: 10 }}
+        placeholder={t("Para saan? (hal. pambili ng yelo)")}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={onCancel} style={{ flex: 1, background: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "10px", fontFamily: SERIF, fontSize: 14, cursor: "pointer" }}>
+          {t("Kanselahin ")}</button>
+        <button
+          disabled={!valid}
+          onClick={() => onSubmit(amount, reason)}
+          style={{ flex: 1, background: valid ? GOLD : CARD2, color: valid ? "#141414" : MUTED, border: "none", borderRadius: 8, padding: "10px", fontFamily: SERIF, fontSize: 14, fontWeight: 600, cursor: valid ? "pointer" : "default" }}
+        >
+          {t("Idagdag ")}</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- SETTINGS SHEET (export / import / security) ----------
+function SettingsSheet({ products, sales, customers, settings, initialMode, onClose, onImport, onMarkBackedUp, onSetPin, onRemovePin }) {
+  const [mode, setMode] = useState(initialMode || "export");
+  const [copyLabel, setCopyLabel] = useState(t("Copy code"));
+  const [pasteText, setPasteText] = useState("");
+  const [error, setError] = useState("");
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const textareaRef = useRef(null);
+
+  const code = useMemo(() => JSON.stringify({ v: BACKUP_VERSION, exportedAt: Date.now(), products, sales, customers, settings: {} }), [products, sales, customers]);
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopyLabel(t("Copied!"));
+      onMarkBackedUp();
+    } catch (e) {
+      if (textareaRef.current) textareaRef.current.select();
+      setCopyLabel(t("Select & copy"));
+    }
+    setTimeout(() => setCopyLabel(t("Copy code")), 2000);
+  };
+
+  const tryImport = () => {
+    setError("");
+    let parsed;
+    try {
+      parsed = JSON.parse(pasteText.trim());
+    } catch (e) {
+      setError(t("That doesn't look like a valid backup code. Paste the exact code from the other phone."));
+      return;
+    }
+    if (!parsed || (!Array.isArray(parsed.products) && !Array.isArray(parsed.sales))) {
+      setError(t("That code isn't a Counter backup."));
+      return;
+    }
+    if (!confirmOverwrite) {
+      setConfirmOverwrite(true);
+      return;
+    }
+    onImport(parsed);
+    onClose();
+  };
+
+  return (
+    <Sheet onClose={onClose} title={t("Settings")}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+        {[
+          { id: "export", label: t("Export") },
+          { id: "import", label: t("Import") },
+          { id: "security", label: t("Security") },
+        ].map((opt) => {
+          const active = mode === opt.id;
+          return (
+            <button
+              key={opt.id}
+              onClick={() => { setMode(opt.id); setError(""); setConfirmOverwrite(false); }}
+              style={{ flex: 1, background: active ? GOLD_DIM : CARD, border: `1px solid ${active ? GOLD : BORDER}`, borderRadius: 10, padding: "10px 4px", color: active ? GOLD : TEXT, fontFamily: SERIF, fontSize: 13, cursor: "pointer" }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {mode === "export" && (
+        <div>
+          <div style={{ color: MUTED, fontSize: 14, marginBottom: 12, lineHeight: 1.5 }}>
+            {t("Copy this code and send it to the other phone. On that phone, open this same app, go to Settings → Import, and paste it in. ")}</div>
+          <textarea ref={textareaRef} readOnly value={code} onFocus={(e) => e.target.select()} style={{ ...inputStyle, height: 140, resize: "none", fontFamily: "monospace", fontSize: 13, marginBottom: 12 }} />
+          <button onClick={copyCode} style={{ width: "100%", background: GOLD, color: "#141414", border: "none", borderRadius: 10, padding: "14px", fontSize: 15, fontFamily: SERIF, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            <Copy size={16} /> {copyLabel}
+          </button>
+          {settings.lastBackupAt && <div style={{ color: MUTED, fontSize: 13, marginTop: 10, textAlign: "center" }}>{t("Last backup: ")}{fmtDate(settings.lastBackupAt)}</div>}
+        </div>
+      )}
+
+      {mode === "import" && (
+        <div>
+          <div style={{ color: MUTED, fontSize: 14, marginBottom: 12, lineHeight: 1.5 }}>
+            {t("Paste the code from the other phone below. This replaces every product and sale on this device with what's in the code. ")}</div>
+          <textarea
+            value={pasteText}
+            onChange={(e) => { setPasteText(e.target.value); setConfirmOverwrite(false); setError(""); }}
+            placeholder={t("Paste the backup code here...")}
+            style={{ ...inputStyle, height: 140, resize: "none", fontFamily: "monospace", fontSize: 13, marginBottom: 12 }}
+          />
+          {error && (
+            <div style={{ color: DANGER, fontSize: 13, marginBottom: 12, display: "flex", gap: 8, alignItems: "flex-start" }}>
+              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} /> {error}
+            </div>
+          )}
+          {confirmOverwrite && !error && (
+            <div style={{ color: GOLD, fontSize: 13, marginBottom: 12, display: "flex", gap: 8, alignItems: "flex-start" }}>
+              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} /> {t("This will overwrite everything currently on this phone. Tap import again to confirm. ")}</div>
+          )}
+          <button
+            disabled={!pasteText.trim()}
+            onClick={tryImport}
+            style={{ width: "100%", background: pasteText.trim() ? GOLD : CARD2, color: pasteText.trim() ? "#141414" : MUTED, border: "none", borderRadius: 10, padding: "14px", fontSize: 15, fontFamily: SERIF, fontWeight: 600, cursor: pasteText.trim() ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+          >
+            <ClipboardPaste size={16} /> {confirmOverwrite ? t("Confirm import") : t("Import")}
+          </button>
+        </div>
+      )}
+
+      {mode === "security" && <SecurityPanel settings={settings} onSetPin={onSetPin} onRemovePin={onRemovePin} />}
+    </Sheet>
+  );
+}
+
+function SecurityPanel({ settings, onSetPin, onRemovePin }) {
+  const [editing, setEditing] = useState(!settings.pinEnabled);
+  const [p1, setP1] = useState("");
+  const [p2, setP2] = useState("");
+  const [err, setErr] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  const submit = () => {
+    setErr("");
+    if (!/^\d{4,6}$/.test(p1)) {
+      setErr(t("Gumamit ng 4-6 digit na numero."));
+      return;
+    }
+    if (p1 !== p2) {
+      setErr(t("Hindi magkatugma ang PIN."));
+      return;
+    }
+    onSetPin(p1);
+    setEditing(false);
+    setP1("");
+    setP2("");
+  };
+
+  if (!editing) {
+    return (
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "14px 16px", marginBottom: 16 }}>
+          <Lock size={18} color={GOLD} />
+          <div style={{ flex: 1, fontSize: 14 }}>{t("PIN lock is ON")}</div>
+        </div>
+        <button onClick={() => setEditing(true)} style={{ width: "100%", background: CARD2, color: TEXT, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "14px", fontSize: 15, fontFamily: SERIF, cursor: "pointer", marginBottom: 10 }}>
+          {t("Baguhin ang PIN ")}</button>
+        <button
+          onClick={() => {
+            if (!confirmRemove) {
+              setConfirmRemove(true);
+              return;
+            }
+            onRemovePin();
+            setConfirmRemove(false);
+          }}
+          style={{ width: "100%", background: confirmRemove ? DANGER_DIM : "transparent", color: DANGER, border: `1px solid ${DANGER}`, borderRadius: 10, padding: "14px", fontSize: 15, fontFamily: SERIF, cursor: "pointer" }}
+        >
+          {confirmRemove ? t("Tap again to confirm") : t("Alisin ang PIN lock")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ color: MUTED, fontSize: 14, marginBottom: 16, lineHeight: 1.5 }}>{t("Set a 4-6 digit PIN so only your family can open the app.")}</div>
+      <Field label={t("New PIN")}>
+        <input style={inputStyle} type="password" inputMode="numeric" maxLength={6} value={p1} onChange={(e) => setP1(e.target.value.replace(/\D/g, ""))} />
+      </Field>
+      <Field label={t("Confirm PIN")}>
+        <input style={inputStyle} type="password" inputMode="numeric" maxLength={6} value={p2} onChange={(e) => setP2(e.target.value.replace(/\D/g, ""))} />
+      </Field>
+      {err && <div style={{ color: DANGER, fontSize: 13, marginBottom: 12 }}>{err}</div>}
+      <button onClick={submit} style={{ width: "100%", background: GOLD, color: "#141414", border: "none", borderRadius: 10, padding: "14px", fontSize: 15, fontFamily: SERIF, fontWeight: 600, cursor: "pointer" }}>
+        {t("Save PIN ")}</button>
+      {settings.pinEnabled && (
+        <button onClick={() => setEditing(false)} style={{ width: "100%", background: "transparent", color: MUTED, border: "none", padding: "12px", fontSize: 14, fontFamily: SERIF, cursor: "pointer", marginTop: 6 }}>
+          {t("Cancel ")}</button>
+      )}
+    </div>
+  );
+}
+
+// ---------- generic bottom sheet ----------
+// ---------- EXPIRY / SHOPPING LIST / EDIT SALE ----------
+function ExpiryBadge({ p }) {
+  const d = daysUntil(p.expiry);
+  if (d === null || d > 30) return null;
+  const c = d <= 3 ? DANGER : GOLD;
+  return (
+    <span style={{ fontSize: 11, color: c, border: `1px solid ${c}`, borderRadius: 20, padding: "1px 8px", marginLeft: 6, whiteSpace: "nowrap" }}>
+      {d < 0 ? t("Expired") : d === 0 ? t("Ngayon") : t("{0} araw", [d])}
+    </span>
+  );
+}
+
+function ExpirySheet({ products, onClose }) {
+  const list = products.filter((p) => p.expiry && daysUntil(p.expiry) <= 30).sort((a, b) => daysUntil(a.expiry) - daysUntil(b.expiry));
+  const atRisk = list.reduce((t, p) => t + Number(p.stock) * Number(p.cost || 0), 0);
+  return (
+    <Sheet onClose={onClose} title={t("Malapit mag-expire")}>
+      {list.length === 0 ? (
+        <EmptyState icon={Check} title={t("Okay lahat")} subtitle={t("Walang mag-e-expire sa susunod na 30 araw. Maglagay ng expiry date sa product para ma-track.")} />
+      ) : (
+        <div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+            {list.map((p) => (
+              <div key={p.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <div style={{ fontSize: 15 }}>{p.name}</div>
+                  <div style={{ fontSize: 12, color: MUTED }}>{fmtQty(p.stock, p.soldBy)} {t("left · ")}{peso(Number(p.stock) * Number(p.cost || 0))} {t("at risk")}</div>
+                </div>
+                <ExpiryBadge p={p} />
+              </div>
+            ))}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: `1px solid ${BORDER}` }}>
+            <span style={{ color: MUTED }}>{t("Kabuuang at risk")}</span>
+            <span style={{ color: DANGER, fontSize: 18 }}>{peso(atRisk)}</span>
+          </div>
+          <div style={{ fontSize: 13, color: MUTED }}>{t("Tip: i-promo muna ang mga nasa pula.")}</div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function ShoppingListSheet({ products, onClose }) {
+  const list = products.filter((p) => isLow(p) || isOut(p));
+  const [qtys, setQtys] = useState({});
+  const [done, setDone] = useState({});
+  const [label, setLabel] = useState(t("Copy / Share list"));
+  const qtyOf = (p) => (qtys[p.id] !== undefined ? qtys[p.id] : String(suggestedRestock(p)));
+  const numOf = (p) => Number(qtyOf(p)) || 0;
+  const pending = list.filter((p) => !done[p.id]);
+  const est = pending.reduce((t, p) => t + numOf(p) * Number(p.cost || 0), 0);
+  const text = [t("Bibilhin ({0}):", [pending.length]), ...pending.map((p) => `- ${p.name}: ${fmtQty(numOf(p), p.soldBy)}`)].join("\n");
+  const bump = (p, d) => setQtys((q) => ({ ...q, [p.id]: String(Math.max(0, Number((numOf(p) + d).toFixed(2)))) }));
+  const share = async () => {
+    const r = await shareText(text);
+    setLabel(r === "copied" ? t("Na-copy! ✓") : r === "shared" ? t("Naibahagi ✓") : r === "fail" ? t("Hindi ma-copy") : t("Copy / Share list"));
+    setTimeout(() => setLabel(t("Copy / Share list")), 2000);
+  };
+  return (
+    <Sheet onClose={onClose} title={t("Bibilhin")}>
+      {list.length === 0 ? (
+        <EmptyState icon={Check} title={t("Okay lahat")} subtitle={t("Walang mababa o ubos na stock.")} />
+      ) : (
+        <div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+            {list.map((p) => {
+              const d = !!done[p.id];
+              return (
+                <div key={p.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "8px 10px", display: "flex", alignItems: "center", gap: 8, opacity: d ? 0.45 : 1 }}>
+                  <button
+                    onClick={() => setDone((x) => ({ ...x, [p.id]: !x[p.id] }))}
+                    aria-pressed={d}
+                    aria-label={t("Mark {0} bought", [p.name])}
+                    style={{ minWidth: 44, minHeight: 44, background: "transparent", border: "none", color: d ? GOLD : MUTED, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                  >
+                    {d ? <Check size={20} /> : <div style={{ width: 18, height: 18, border: `2px solid ${MUTED}`, borderRadius: 4 }} />}
+                  </button>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, textDecoration: d ? "line-through" : "none" }}>{p.name} <span style={{ color: MUTED, fontSize: 12 }}>({unitTag(p.soldBy)})</span></div>
+                    <div style={{ fontSize: 12, color: isOut(p) ? DANGER : MUTED }}>{isOut(p) ? t("Ubos na") : fmtQty(p.stock, p.soldBy) + " " + t("left")}</div>
+                  </div>
+                  <RoundBtn onClick={() => bump(p, -stepOf(p.soldBy))}>
+                    <Minus size={14} />
+                  </RoundBtn>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={qtyOf(p)}
+                    onChange={(e) => setQtys((q) => ({ ...q, [p.id]: e.target.value }))}
+                    aria-label={t("Quantity {0}", [p.name])}
+                    style={{ ...inputStyle, width: 64, textAlign: "center", padding: "10px 4px" }}
+                  />
+                  <RoundBtn onClick={() => bump(p, stepOf(p.soldBy))}>
+                    <Plus size={14} />
+                  </RoundBtn>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: `1px solid ${BORDER}`, marginBottom: 14 }}>
+            <span style={{ color: MUTED }}>{t("Tantyang gastos")}</span>
+            <span style={{ color: GOLD, fontSize: 20 }}>{peso(est)}</span>
+          </div>
+          <button onClick={share} style={{ width: "100%", background: GOLD, color: "#141414", border: "none", borderRadius: 10, padding: "16px", fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: "pointer" }}>
+            {label}
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function EditSaleSheet({ lines, products, onClose, onSave, onDelete }) {
+  const locked = lines.some((l) => l.customer && (l.payments || []).length > 0);
+  const [qtys, setQtys] = useState(() => Object.fromEntries(lines.map((l) => [l.id, String(l.qty)])));
+  const [confirmDel, setConfirmDel] = useState(false);
+  const newQty = (l) => Number(qtys[l.id]) || 0;
+  const total = lines.reduce((t, l) => t + newQty(l) * l.unitPrice, 0);
+  const over = lines.some((l) => {
+    const p = products.find((x) => x.id === l.productId);
+    return p && newQty(l) - Number(l.qty) > Number(p.stock) + 0.0001;
+  });
+  const bump = (l, d) => setQtys((q) => ({ ...q, [l.id]: String(Math.max(0, Number(((Number(q[l.id]) || 0) + d).toFixed(3)))) }));
+  const stepFor = (l) => (l.soldBy === "kg" ? 0.25 : l.soldBy === "ml" ? 50 : 1);
+  return (
+    <Sheet onClose={onClose} title={t("I-edit ang sale")}>
+      <div style={{ fontSize: 13, color: MUTED, marginBottom: 14 }}>
+        {fmtDate(lines[0].timestamp)}{lines[0].customer ? ` \u00b7 ${lines[0].customer}` : ""}. {locked ? t("May bayad na ang utang na ito, kaya hindi na ma-edit.") : t("Maa-adjust ang stock pagka-save.")}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+        {lines.map((l) => (
+          <div key={l.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 15 }}>{l.name}</div>
+              <div style={{ fontSize: 12, color: MUTED }}>{peso(l.unitPrice)} / {unitTag(l.soldBy)}</div>
+            </div>
+            <RoundBtn onClick={() => !locked && bump(l, -stepFor(l))}>
+              <Minus size={14} />
+            </RoundBtn>
+            <input
+              type="number"
+              inputMode="decimal"
+              disabled={locked}
+              value={qtys[l.id]}
+              onChange={(e) => setQtys((q) => ({ ...q, [l.id]: e.target.value }))}
+              aria-label={t("Quantity {0}", [l.name])}
+              style={{ ...inputStyle, width: 72, textAlign: "center", padding: "10px 4px" }}
+            />
+            <RoundBtn onClick={() => !locked && bump(l, stepFor(l))}>
+              <Plus size={14} />
+            </RoundBtn>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: `1px solid ${BORDER}`, marginBottom: 6 }}>
+        <span style={{ color: MUTED }}>{t("Bagong total")}</span>
+        <span style={{ color: GOLD, fontSize: 22 }}>{peso(total)}</span>
+      </div>
+      {over && <div style={{ color: DANGER, fontSize: 13, marginBottom: 10 }}>{t("Kulang ang stock para sa dagdag na dami.")}</div>}
+      {!locked && (
+        <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+          <button
+            onClick={() => (confirmDel ? onDelete() : setConfirmDel(true))}
+            style={{ background: confirmDel ? DANGER_DIM : "transparent", color: DANGER, border: `1px solid ${DANGER}`, borderRadius: 10, padding: "0 16px", minHeight: 50, fontFamily: SERIF, fontSize: 15, cursor: "pointer" }}
+          >
+            {confirmDel ? t("Sigurado ka ba?") : t("Burahin")}
+          </button>
+          <button
+            disabled={over}
+            onClick={() => onSave(qtys)}
+            style={{ flex: 1, minHeight: 50, background: over ? CARD2 : GOLD, color: over ? MUTED : "#141414", border: "none", borderRadius: 10, fontSize: 16, fontFamily: SERIF, fontWeight: 600, cursor: over ? "default" : "pointer" }}
+          >
+            {t("I-save ")}</button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function Sheet({ title, onClose, children }) {
+  return (
+    <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", zIndex: 20 }} onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxHeight: "88%", overflowY: "auto", background: BG, borderTop: `1px solid ${BORDER}`, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: "20px 20px 28px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <div style={{ fontSize: 20 }}>{title}</div>
+          <button onClick={onClose} style={{ background: "transparent", border: "none", color: MUTED, cursor: "pointer" }}>
+            <X size={22} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (this.state.error) return (
+      <div className="counter-app-mounted" style={{minHeight:"100vh",background:"#0a0a0a",color:"#f3f1ea",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px",textAlign:"center",fontFamily:"Georgia,serif"}}>
+        <div style={{fontSize:18,fontWeight:700,marginBottom:8}}>{t("Something went wrong")}</div>
+        <div style={{fontSize:13,color:"#8c8a84",marginBottom:16,maxWidth:320}}>{t("The app hit an error. Reloading usually fixes it.")}</div>
+        <div style={{fontSize:11,color:"#8c8a84",fontFamily:"monospace",maxWidth:320,wordBreak:"break-word",marginBottom:20,background:"#151515",padding:10,borderRadius:8}}>{String(this.state.error?.message || this.state.error)}</div>
+        <button onClick={() => window.location.reload()} style={{background:"#E3A93C",color:"#141414",fontWeight:700,border:"none",borderRadius:10,padding:"10px 20px",fontSize:14}}>{t("Reload")}</button>
+      </div>
+    );
+    return this.props.children;
+  }
+}
+
+window.addEventListener("error", (e) => console.error("Global error:", e.error || e.message));
+window.addEventListener("unhandledrejection", (e) => console.error("Unhandled rejection:", e.reason));
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<ErrorBoundary><CounterApp /></ErrorBoundary>);
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch((e) => console.warn("SW failed", e));
+  });
+}
+</script>
+</body>
+</html>
